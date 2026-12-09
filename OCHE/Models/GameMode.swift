@@ -50,13 +50,13 @@ enum GameMode: String, CaseIterable, Identifiable, Codable {
 
     var icon: String {
         switch self {
-        case .aroundTheClock: return "clock.fill"
-        case .standard: return "target"
-        case .cricket: return "ladybug.fill"
-        case .countUp: return "arrow.up.right.circle.fill"
-        case .killer: return "bolt.heart.fill"
-        case .halveIt: return "divide.circle.fill"
-        case .practice170: return "graduationcap.fill"
+        case .aroundTheClock: return "clock.fill"        // 1 → 20 round the board
+        case .standard: return "target"                  // the classic countdown
+        case .cricket: return "multiply.circle.fill"     // a circled X = a closed number
+        case .countUp: return "chart.line.uptrend.xyaxis" // score climbs each round
+        case .killer: return "scope"                     // hunt your rivals' numbers
+        case .halveIt: return "divide.circle.fill"       // miss and your score is halved
+        case .practice170: return "figure.archery"       // checkout practice
         }
     }
 

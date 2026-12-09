@@ -20,6 +20,8 @@ struct ConfettiBurst: View {
         let drift: CGFloat
     }
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     private let pieces: [Piece]
 
     init(count: Int = 40) {
@@ -38,9 +40,11 @@ struct ConfettiBurst: View {
     }
 
     var body: some View {
+        // Falling confetti is decoration — skipped entirely under Reduce Motion
+        // (the popup and sound still announce the win).
         GeometryReader { geo in
             ZStack {
-                ForEach(pieces) { piece in
+                ForEach(reduceMotion ? [] : pieces) { piece in
                     ConfettiPiece(piece: piece, height: geo.size.height)
                         .position(x: piece.xFraction * geo.size.width, y: -20)
                 }

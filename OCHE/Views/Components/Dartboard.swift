@@ -21,13 +21,17 @@ struct Dartboard: View {
     static let segmentOrder = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5]
 
     // Radii as fractions of the board radius `r`.
-    private let bullInner: CGFloat = 0.05
-    private let bullOuter: CGFloat = 0.13
-    private let tripleInner: CGFloat = 0.48
-    private let tripleOuter: CGFloat = 0.58
-    private let doubleInner: CGFloat = 0.80
-    private let doubleOuter: CGFloat = 0.88
-    private let rimOuter: CGFloat = 0.94
+    // Tournament proportions: the scoring area ends at the outer double
+    // (0.73 r); a wide black ring outside it carries the numbers. The single
+    // bull is a touch larger than regulation so it reads clearly when small.
+    private let bullInner: CGFloat = 0.036
+    private let bullOuter: CGFloat = 0.085
+    private let tripleInner: CGFloat = 0.42
+    private let tripleOuter: CGFloat = 0.47
+    private let doubleInner: CGFloat = 0.68
+    private let doubleOuter: CGFloat = 0.73
+    private let rimOuter: CGFloat = 0.975
+    private let numberRadius: CGFloat = 0.855
 
     var body: some View {
         GeometryReader { geo in
@@ -42,10 +46,12 @@ struct Dartboard: View {
                 }
 
                 ForEach(Array(Self.segmentOrder.enumerated()), id: \.offset) { index, value in
+                    // Fixed-size (not Dynamic Type): these are board geometry.
                     Text("\(value)")
-                        .font(OcheFont.label(max(9, r * 0.09)))
-                        .foregroundStyle(Theme.textPrimary)
-                        .position(point(center: center, radius: r * 0.97, angle: angle(for: index, offsetDeg: 0)))
+                        .font(.system(size: max(9, r * 0.115), weight: .bold, design: .default))
+                        .foregroundStyle(Color.white)
+                        .position(point(center: center, radius: r * numberRadius, angle: angle(for: index, offsetDeg: 0)))
+                        .accessibilityHidden(true)
                 }
 
                 if let flashDart {
@@ -61,19 +67,23 @@ struct Dartboard: View {
             .animation(.easeOut(duration: 0.25), value: hits)
         }
         .aspectRatio(1, contentMode: .fit)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(hits.isEmpty ? "Dartboard" : "Dartboard. Darts: " + hits.map(\.fullLabel).joined(separator: ", "))
     }
 
     // MARK: Drawing
 
     private func drawBoard(context: GraphicsContext, center: CGPoint, r: CGFloat) {
-        // Wooden surround + black wire rim.
+        // Thin outer edge, then the black number ring.
         context.fill(Path(ellipseIn: rect(center: center, radius: r)), with: .color(Theme.surfaceElevated))
-        context.fill(Path(ellipseIn: rect(center: center, radius: r * rimOuter)), with: .color(.black))
+        context.fill(Path(ellipseIn: rect(center: center, radius: r * rimOuter)), with: .color(Color(hex: 0x0A0A0A)))
 
         for index in 0..<20 {
-            let isDark = index % 2 == 0
-            let singleColor: Color = isDark ? Color(hex: 0x14140F) : Color(hex: 0xEDE3CF)
-            let ringColor: Color = isDark ? Color(hex: 0x1E8E4F) : Color(hex: 0xD93B3B)
+            // 20 is a black wedge with red rings; neighbours alternate
+            // white with green rings.
+            let isLight = index % 2 != 0
+            let singleColor: Color = isLight ? Color(hex: 0xF6F3EA) : Color(hex: 0x0E0E0E)
+            let ringColor: Color = isLight ? Color(hex: 0x2E9B55) : Color(hex: 0xC63A35)
             let start = angle(for: index, offsetDeg: -9)
             let end = angle(for: index, offsetDeg: 9)
 
@@ -83,8 +93,8 @@ struct Dartboard: View {
             context.fill(wedge(center: center, innerR: r * bullOuter, outerR: r * tripleInner, start: start, end: end), with: .color(singleColor))
         }
 
-        context.fill(Path(ellipseIn: rect(center: center, radius: r * bullOuter)), with: .color(Color(hex: 0x1E8E4F)))
-        context.fill(Path(ellipseIn: rect(center: center, radius: r * bullInner)), with: .color(Color(hex: 0xD93B3B)))
+        context.fill(Path(ellipseIn: rect(center: center, radius: r * bullOuter)), with: .color(Color(hex: 0x2E9B55)))
+        context.fill(Path(ellipseIn: rect(center: center, radius: r * bullInner)), with: .color(Color(hex: 0xC63A35)))
 
         for index in 0..<20 {
             let a = angle(for: index, offsetDeg: -9)
@@ -186,7 +196,7 @@ private struct FlashHighlight: View {
     var body: some View {
         Group {
             if dart.isBull {
-                let frac: CGFloat = dart.multiplier == .double ? 0.05 : 0.13
+                let frac: CGFloat = dart.multiplier == .double ? 0.036 : 0.085
                 Circle()
                     .fill(dart.multiplier.color.opacity(glow ? 0.6 : 0))
                     .frame(width: r * frac * 2.4, height: r * frac * 2.4)
@@ -206,9 +216,9 @@ private struct FlashHighlight: View {
 
     private func ringFractions(for multiplier: Multiplier) -> (CGFloat, CGFloat) {
         switch multiplier {
-        case .single: return (0.13, 0.80)
-        case .double: return (0.80, 0.88)
-        case .triple: return (0.48, 0.58)
+        case .single: return (0.085, 0.68)
+        case .double: return (0.68, 0.73)
+        case .triple: return (0.42, 0.47)
         }
     }
 }
@@ -244,12 +254,12 @@ struct DartMarker: View {
 
         if dart.isMiss {
             let angle = Angle.degrees(Double.random(in: 0..<360, using: &rng))
-            let radius = r * 0.97
+            let radius = r * 0.92
             return CGPoint(x: center.x + radius * CGFloat(cos(angle.radians)), y: center.y + radius * CGFloat(sin(angle.radians)))
         }
 
         if dart.isBull {
-            let radius = r * (dart.multiplier == .double ? 0.03 : 0.085)
+            let radius = r * (dart.multiplier == .double ? 0.012 : 0.06)
             let angle = Angle.degrees(Double.random(in: 0..<360, using: &rng))
             return CGPoint(x: center.x + radius * CGFloat(cos(angle.radians)), y: center.y + radius * CGFloat(sin(angle.radians)))
         }
@@ -260,9 +270,9 @@ struct DartMarker: View {
 
         let radiusFrac: Double
         switch dart.multiplier {
-        case .single: radiusFrac = Double.random(in: 0.63...0.76, using: &rng)
-        case .double: radiusFrac = 0.84
-        case .triple: radiusFrac = 0.53
+        case .single: radiusFrac = Double.random(in: 0.52...0.64, using: &rng)
+        case .double: radiusFrac = 0.705
+        case .triple: radiusFrac = 0.445
         }
 
         let angle = Angle.degrees(angleDeg)

@@ -4,10 +4,13 @@ import SwiftUI
 /// the action fires immediately on press-down via `onTapGesture`-less `Button`,
 /// so rapid-fire input is never blocked by the animation.
 struct SquashButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.92 : 1.0)
-            .animation(Motion.tap, value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? (reduceMotion ? 0.97 : 0.92) : 1.0)
+            .opacity(configuration.isPressed && reduceMotion ? 0.8 : 1.0)
+            .animation(reduceMotion ? .easeOut(duration: 0.1) : Motion.tap, value: configuration.isPressed)
     }
 }
 

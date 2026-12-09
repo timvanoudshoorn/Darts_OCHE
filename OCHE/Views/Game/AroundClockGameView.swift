@@ -98,9 +98,9 @@ struct AroundClockGameView: View {
 
     private func shortTargetLabel(for player: Int) -> String {
         if let target = engine.currentTarget(for: player) {
-            return target == 25 ? "🎯" : "\(target)"
+            return target == 25 ? "BULL" : "\(target)"
         }
-        return "✓"
+        return "DONE"
     }
 
     /// "Aim for: [number]" / "Aim for: BULL" status text for the active player.

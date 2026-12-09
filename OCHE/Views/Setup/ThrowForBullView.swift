@@ -86,7 +86,8 @@ struct ThrowForBullView: View {
                     VStack(spacing: 10) {
                         ForEach(orderedIndices, id: \.self) { i in
                             HStack {
-                                Text(i == orderedIndices.first ? "🎯" : "")
+                                Image(systemName: i == orderedIndices.first ? "scope" : "circle")
+                                    .foregroundStyle(i == orderedIndices.first ? mode.accentColor : Theme.textTertiary)
                                     .frame(width: 24)
                                 Text(players[i].name.uppercased())
                                     .font(OcheFont.heading(18))

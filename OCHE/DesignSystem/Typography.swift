@@ -6,6 +6,23 @@ import SwiftUI
 /// PostScript name. If a face ever fails to load, SwiftUI falls back to the
 /// system font gracefully.
 enum OcheFont {
+    /// Builds a custom font that scales with Dynamic Type (`relativeTo` a system
+    /// text style chosen from the size) and never drops below 11 pt — the iOS
+    /// minimum in `typography.md › Ensuring legibility`.
+    private static func scaled(_ name: String, _ size: CGFloat) -> Font {
+        let s = max(size, 11)
+        let style: Font.TextStyle
+        switch s {
+        case 34...: style = .largeTitle
+        case 24..<34: style = .title2
+        case 18..<24: style = .title3
+        case 15..<18: style = .body
+        case 13..<15: style = .footnote
+        default: style = .caption
+        }
+        return .custom(name, size: s, relativeTo: style)
+    }
+
     // PostScript names of the bundled Rajdhani faces.
     private static let bold = "Rajdhani-Bold"
     private static let semibold = "Rajdhani-SemiBold"
@@ -14,31 +31,31 @@ enum OcheFont {
 
     /// Big scoreboard numbers (remaining score, totals).
     static func scoreDisplay(_ size: CGFloat = 96) -> Font {
-        .custom(bold, size: size)
+        scaled(bold, size)
     }
 
     /// Section headings, mode titles.
     static func heading(_ size: CGFloat = 28) -> Font {
-        .custom(semibold, size: size)
+        scaled(semibold, size)
     }
 
     /// Number pad buttons.
     static func button(_ size: CGFloat = 30) -> Font {
-        .custom(semibold, size: size)
+        scaled(semibold, size)
     }
 
     /// Small uppercase labels / eyebrow text.
     static func label(_ size: CGFloat = 13) -> Font {
-        .custom(medium, size: size)
+        scaled(medium, size)
     }
 
     /// Body copy.
     static func body(_ size: CGFloat = 16) -> Font {
-        .custom(regular, size: size)
+        scaled(regular, size)
     }
 
     static func bodyBold(_ size: CGFloat = 16) -> Font {
-        .custom(medium, size: size)
+        scaled(medium, size)
     }
 }
 

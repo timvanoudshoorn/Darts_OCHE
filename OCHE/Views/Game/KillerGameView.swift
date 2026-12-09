@@ -113,7 +113,7 @@ struct KillerGameView: View {
             Button {
                 handleThrow(Dart(value: ownNumber, multiplier: .single))
             } label: {
-                Text("HIT ✓")
+                Label("HIT", systemImage: "checkmark")
                     .font(OcheFont.button(26))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 22)
@@ -187,7 +187,7 @@ struct KillerGameView: View {
             text = "\(engine.currentPlayer.name): throw to claim your number"
             isKillerBanner = false
         } else if engine.isLive(p) {
-            text = "☠ \(engine.currentPlayer.name) is a Killer — hit a rival's number"
+            text = "\(engine.currentPlayer.name) is a Killer — hit a rival's number"
             isKillerBanner = true
         } else if let number = engine.assignedNumber(for: p) {
             let remaining = max(0, 3 - engine.marks(for: p))
@@ -200,8 +200,9 @@ struct KillerGameView: View {
 
         return HStack(spacing: 8) {
             if isKillerBanner {
-                Text("☠")
+                Image(systemName: "bolt.heart.fill")
                     .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(Theme.bust)
             }
             Text(text)
                 .font(OcheFont.body(14))
@@ -341,7 +342,7 @@ struct KillerCard: View {
                     }
                 }
             } else {
-                Text("KILLER ☠")
+                Label("KILLER", systemImage: "bolt.heart.fill")
                     .font(OcheFont.label(11))
                     .foregroundStyle(Theme.bust)
             }

@@ -57,11 +57,11 @@ struct HalveItGameView: View {
                         .lineLimit(1)
 
                     if hitThisTurn {
-                        Text("✓ HIT! KEEP SCORING")
+                        Label("HIT! KEEP SCORING", systemImage: "checkmark.circle.fill")
                             .font(OcheFont.label(13))
                             .foregroundStyle(Theme.green)
                     } else {
-                        Text("⚠ MISS ALL 3 → SCORE HALVES")
+                        Label("MISS ALL 3 = SCORE HALVES", systemImage: "exclamationmark.triangle.fill")
                             .font(OcheFont.label(13))
                             .foregroundStyle(Theme.modeHalveIt)
                     }

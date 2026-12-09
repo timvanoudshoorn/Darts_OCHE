@@ -8,7 +8,6 @@ struct HomeView: View {
     @StateObject private var router = AppRouter()
     @State private var showSettings = false
     @State private var showStats = false
-    @State private var boardRotation: Double = 0
     @State private var appeared = false
 
     /// Surfaced on the home footer so a freshly sideloaded build is provably
@@ -32,7 +31,7 @@ struct HomeView: View {
 
                     VStack(spacing: 12) {
                         NavigationLink(value: Route.modeSelect) {
-                            MenuButton(title: "Play", icon: "target", style: .primary)
+                            MenuButton(title: "Play", icon: "play.fill", style: .primary)
                         }
                         .buttonStyle(SquashButtonStyle())
 
@@ -86,24 +85,21 @@ struct HomeView: View {
         .onAppear { appeared = true }
     }
 
-    /// Hero header: wordmark + tagline above a slowly spinning dartboard.
+    /// Hero header: a real, upright dartboard (20 at the top) above the
+    /// wordmark. Static on purpose: spinning loses the board's orientation
+    /// and is decoration, not information.
     private var hero: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 18) {
             ZStack {
                 Circle()
-                    .fill(Theme.cyan.opacity(0.16))
-                    .frame(width: 100, height: 100)
-                    .blur(radius: 24)
+                    .fill(Theme.cyan.opacity(0.18))
+                    .frame(width: 200, height: 200)
+                    .blur(radius: 36)
                 Dartboard()
-                    .frame(width: 92, height: 92)
-                    .rotationEffect(.degrees(boardRotation))
-                    .shadow(color: .black.opacity(0.5), radius: 10, y: 4)
+                    .frame(width: 200, height: 200)
+                    .shadow(color: .black.opacity(0.55), radius: 14, y: 6)
             }
-            .onAppear {
-                withAnimation(.linear(duration: 120).repeatForever(autoreverses: false)) {
-                    boardRotation = 360
-                }
-            }
+            .accessibilityHidden(true)
 
             VStack(spacing: 4) {
                 Text("DART MASTERS")
@@ -147,12 +143,23 @@ private struct MenuButton: View {
         .padding(.vertical, 17)
         .background(
             RoundedRectangle(cornerRadius: Corner.lg)
-                .fill(style == .primary ? Theme.cyan : Theme.surface)
+                .fill(style == .primary
+                    ? AnyShapeStyle(LinearGradient(
+                        colors: [Theme.cyan, Theme.cyan.opacity(0.82)],
+                        startPoint: .top, endPoint: .bottom))
+                    : AnyShapeStyle(LinearGradient(
+                        colors: [Theme.surfaceElevated, Theme.surface],
+                        startPoint: .top, endPoint: .bottom))
+                )
         )
         .overlay(
             RoundedRectangle(cornerRadius: Corner.lg)
-                .strokeBorder(style == .primary ? Color.clear : Theme.stroke, lineWidth: 1)
+                .strokeBorder(
+                    style == .primary ? Color.white.opacity(0.25) : Color.white.opacity(0.08),
+                    lineWidth: 1
+                )
         )
+        .shadow(color: style == .primary ? Theme.cyan.opacity(0.4) : Color.black.opacity(0.35), radius: style == .primary ? 16 : 8, y: 5)
     }
 }
 

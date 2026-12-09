@@ -82,7 +82,7 @@ struct PopupEvent: Identifiable, Equatable {
     }
 
     static func checkout(remaining: Int = 0) -> PopupEvent {
-        PopupEvent(title: "OUT ✓", subtitle: "Checkout!", icon: "checkmark.seal.fill", kind: .checkout, color: Theme.scoreCheckout)
+        PopupEvent(title: "OUT", subtitle: "Checkout!", icon: "checkmark.seal.fill", kind: .checkout, color: Theme.scoreCheckout)
     }
 
     static func bust() -> PopupEvent {

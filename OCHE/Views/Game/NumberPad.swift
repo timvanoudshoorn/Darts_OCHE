@@ -149,7 +149,7 @@ struct NumberPadButton: View {
                         .foregroundStyle(textColor)
 
                     if state == .checkout {
-                        Text("OUT ✓")
+                        Label("OUT", systemImage: "checkmark")
                             .font(OcheFont.label(11))
                             .foregroundStyle(Color.black.opacity(0.65))
                     } else if state == .near {

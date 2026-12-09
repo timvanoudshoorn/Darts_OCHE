@@ -14,6 +14,9 @@ struct OCHEApp: App {
         WindowGroup {
             HomeView()
                 .environmentObject(settings)
+                // Scales up to the first accessibility size; beyond that the
+                // fixed-layout game screens would clip.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .modelContainer(for: [PlayerProfile.self, MatchRecord.self])
     }

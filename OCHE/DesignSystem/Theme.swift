@@ -21,8 +21,8 @@ enum Theme {
     static let stroke = Color.white.opacity(0.07)
 
     static let textPrimary = Color.white
-    static let textSecondary = Color.white.opacity(0.55)
-    static let textTertiary = Color.white.opacity(0.28)
+    static let textSecondary = Color.white.opacity(0.68)   // 9.0:1 on surface (was 0.55 → 6.1:1)
+    static let textTertiary = Color.white.opacity(0.5)    // 5.2:1 on surface; was 0.28 → 2.5:1, failing WCAG AA
 
     // MARK: Accent palette
 
@@ -73,7 +73,7 @@ enum Theme {
     static let modeStandard = cyan
     static let modeCricket = Color(hex: 0x1FB6A6)
     static let modeCountUp = amber
-    static let modeKiller = Color(hex: 0xFF4560)
+    static let modeKiller = Color(hex: 0xEA6BC4)  // pink: was a near-twin of `bust` red
     static let modeHalveIt = violet
     static let modePractice170 = Color(hex: 0xFB923C)
 
@@ -81,7 +81,7 @@ enum Theme {
 
     /// Genuinely distinct from `triple`/`magenta` now — see the type's doc
     /// comment for the bug this fixes.
-    static let bust = Color(hex: 0xE2364A)
+    static let bust = Color(hex: 0xFF5F73)  // 6.0:1 on surface (was E2364A → 4.1:1, below 4.5:1)
     static let near = green
 
     /// Returns the score-card color for a remaining x01 score.
@@ -125,8 +125,14 @@ struct AmbientBackground: View {
                 .ignoresSafeArea()
 
             RadialGradient(
-                colors: [Theme.cyan.opacity(0.08), .clear],
+                colors: [Theme.cyan.opacity(0.12), .clear],
                 center: .top, startRadius: 10, endRadius: 520
+            )
+            .ignoresSafeArea()
+
+            RadialGradient(
+                colors: [Theme.violet.opacity(0.07), .clear],
+                center: .bottomTrailing, startRadius: 10, endRadius: 460
             )
             .ignoresSafeArea()
         }
@@ -179,11 +185,26 @@ extension View {
     /// instead of the default hairline). Composes fine with trailing
     /// modifiers like `.shadow(...)` chained after it.
     func cardStyle(cornerRadius: CGFloat = Corner.lg, isHighlighted: Bool = false, highlightColor: Color = Theme.cyan) -> some View {
-        background(RoundedRectangle(cornerRadius: cornerRadius).fill(Theme.surface))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius)
-                    .strokeBorder(isHighlighted ? highlightColor.opacity(0.5) : Theme.stroke, lineWidth: isHighlighted ? 2 : 1)
-            )
+        background(
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .fill(LinearGradient(
+                    colors: [Theme.surfaceElevated, Theme.surface],
+                    startPoint: .top, endPoint: .bottom
+                ))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .strokeBorder(
+                    isHighlighted
+                        ? AnyShapeStyle(highlightColor.opacity(0.6))
+                        : AnyShapeStyle(LinearGradient(
+                            colors: [Color.white.opacity(0.14), Color.white.opacity(0.04)],
+                            startPoint: .top, endPoint: .bottom
+                        )),
+                    lineWidth: isHighlighted ? 2 : 1
+                )
+        )
+        .shadow(color: isHighlighted ? highlightColor.opacity(0.25) : Color.black.opacity(0.35), radius: isHighlighted ? 14 : 8, y: 4)
     }
 }
 
@@ -197,7 +218,14 @@ struct DartboardBadge: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.28)
-                .fill(Theme.surfaceElevated)
+                .fill(LinearGradient(
+                    colors: [accent.opacity(0.28), Theme.surfaceElevated],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ))
+                .overlay(
+                    RoundedRectangle(cornerRadius: size * 0.28)
+                        .strokeBorder(accent.opacity(0.35), lineWidth: 1)
+                )
             Image(systemName: icon)
                 .font(.system(size: size * 0.42, weight: .bold))
                 .foregroundStyle(accent)

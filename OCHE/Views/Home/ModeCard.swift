@@ -11,7 +11,15 @@ struct ModeCard: View {
         HStack(spacing: Spacing.lg) {
             ZStack {
                 RoundedRectangle(cornerRadius: Corner.md)
-                    .fill(mode.accentColor)
+                    .fill(LinearGradient(
+                        colors: [mode.accentColor, mode.accentColor.opacity(0.72)],
+                        startPoint: .top, endPoint: .bottom
+                    ))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Corner.md)
+                            .strokeBorder(Color.white.opacity(0.28), lineWidth: 1)
+                    )
+                    .shadow(color: mode.accentColor.opacity(0.45), radius: 8, y: 3)
                 Image(systemName: mode.icon)
                     .font(.system(size: 20, weight: .bold))
                     .foregroundStyle(Color.black)
