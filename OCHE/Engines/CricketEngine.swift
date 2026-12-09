@@ -7,6 +7,10 @@ struct CricketState: Codable, Equatable {
 
     var players: [GamePlayer]
 
+    /// Cut-throat: points land on opponents who haven't closed the number,
+    /// and the lowest score wins.
+    var cutThroat: Bool = false
+
     /// marks[playerIndex][number] -> 0...3 (closed at 3).
     var marks: [[Int: Int]]
     var scores: [Int]
@@ -20,8 +24,9 @@ struct CricketState: Codable, Equatable {
 
     var isGameOver: Bool { winnerIndex != nil }
 
-    init(players: [GamePlayer]) {
+    init(players: [GamePlayer], cutThroat: Bool = false) {
         self.players = players
+        self.cutThroat = cutThroat
         self.marks = players.map { _ in [:] }
         self.scores = players.map { _ in 0 }
         self.turnsCompleted = players.map { _ in 0 }
@@ -43,8 +48,8 @@ struct CricketState: Codable, Equatable {
 
 final class CricketEngine: GameEngineBase<CricketState> {
 
-    init(players: [GamePlayer]) {
-        super.init(initialState: CricketState(players: players))
+    init(players: [GamePlayer], cutThroat: Bool = false) {
+        super.init(initialState: CricketState(players: players, cutThroat: cutThroat))
     }
 
     var players: [GamePlayer] { current.players }
@@ -91,7 +96,13 @@ final class CricketEngine: GameEngineBase<CricketState> {
 
                 if extra > 0, !state.isClosedByAllOthers(number: number, excluding: p) {
                     let value = number == 25 ? 25 : number
-                    state.scores[p] += extra * value
+                    if state.cutThroat {
+                        for o in state.players.indices where o != p && !state.isClosed(player: o, number: number) {
+                            state.scores[o] += extra * value
+                        }
+                    } else {
+                        state.scores[p] += extra * value
+                    }
                 }
             }
 
@@ -100,8 +111,11 @@ final class CricketEngine: GameEngineBase<CricketState> {
             // Win check: all numbers closed AND score >= every opponent's score.
             let closedAll = CricketState.numbers.allSatisfy { state.isClosed(player: p, number: $0) }
             if closedAll {
-                let maxOther = state.players.indices.filter { $0 != p }.map { state.scores[$0] }.max() ?? 0
-                if state.scores[p] >= maxOther {
+                let others = state.players.indices.filter { $0 != p }.map { state.scores[$0] }
+                let leads = state.cutThroat
+                    ? state.scores[p] <= (others.min() ?? 0)
+                    : state.scores[p] >= (others.max() ?? 0)
+                if leads {
                     state.winnerIndex = p
                     didCheckout = true
                 }

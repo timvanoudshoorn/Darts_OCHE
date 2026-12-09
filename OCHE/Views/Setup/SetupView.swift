@@ -143,6 +143,7 @@ struct SetupView: View {
                 HStack(spacing: 12) {
                     scoreChoice(301)
                     scoreChoice(501)
+                    scoreChoice(701)
                 }
             }
 
@@ -160,7 +161,13 @@ struct SetupView: View {
         case .killer:
             stepperRow("Lives", value: $config.startingLives, range: 1...10)
 
-        case .cricket, .halveIt, .practice170:
+        case .cricket:
+            VStack(alignment: .leading, spacing: 12) {
+                sectionHeader("Options")
+                toggleRow("Cut-Throat", isOn: $config.cutThroat, subtitle: "Points go to opponents who haven't closed the number — lowest score wins")
+            }
+
+        case .halveIt, .practice170:
             EmptyView()
         }
     }
@@ -220,8 +227,9 @@ struct SetupView: View {
                     .font(OcheFont.heading(28))
                     .foregroundStyle(mode.accentColor)
                 Spacer()
-                Stepper("", value: value, in: range)
+                Stepper(title, value: value, in: range)
                     .labelsHidden()
+                    .accessibilityValue("\(value.wrappedValue)")
                     .tint(mode.accentColor)
             }
             .padding(Spacing.md)

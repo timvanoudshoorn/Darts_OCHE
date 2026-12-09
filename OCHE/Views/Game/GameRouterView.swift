@@ -17,7 +17,7 @@ struct GameRouterView: View {
                 reverse: config.reverse
             ))
         case .cricket:
-            CricketGameView(config: config, engine: CricketEngine(players: config.players))
+            CricketGameView(config: config, engine: CricketEngine(players: config.players, cutThroat: config.cutThroat))
         case .countUp:
             CountUpGameView(config: config, engine: CountUpEngine(players: config.players, totalRounds: config.totalRounds))
         case .killer:

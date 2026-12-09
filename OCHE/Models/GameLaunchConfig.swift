@@ -14,6 +14,9 @@ struct GameLaunchConfig: Hashable, Codable {
     var multipliersCount: Bool = true
     var reverse: Bool = false
 
+    // Cricket
+    var cutThroat: Bool = false
+
     // Count-Up
     var totalRounds: Int = 7
 
