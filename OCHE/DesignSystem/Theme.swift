@@ -63,14 +63,14 @@ enum Theme {
     // MARK: Score card thresholds
 
     static let scoreHigh = Color.white          // > 170
-    static let scoreMid = Color.white            // <= 170 (no accent: orange is the brand, not a score state)
+    static let scoreMid = cyan                   // <= 170
     static let scoreLow = amber                  // <= 100
     static let scoreCheckout = green             // <= 40 "Checkout range!"
 
     // MARK: Game mode accent colors
 
     static let modeAroundClock = green
-    static let modeStandard = Color(hex: 0x4DA3FF)  // sky blue: orange stays the brand colour only
+    static let modeStandard = cyan
     static let modeCricket = Color(hex: 0x1FB6A6)
     static let modeCountUp = amber
     static let modeKiller = Color(hex: 0xEA6BC4)  // pink: was a near-twin of `bust` red
