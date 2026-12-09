@@ -5,10 +5,13 @@ import Combine
 /// instantly. Shown in the bottom-sheet Settings panel.
 final class SettingsStore: ObservableObject {
     @Published var soundEnabled: Bool {
-        didSet { defaults.set(soundEnabled, forKey: Keys.sound) }
+        didSet { defaults.set(soundEnabled, forKey: Keys.sound); applyToManagers() }
     }
     @Published var hapticsEnabled: Bool {
-        didSet { defaults.set(hapticsEnabled, forKey: Keys.haptics) }
+        didSet { defaults.set(hapticsEnabled, forKey: Keys.haptics); applyToManagers() }
+    }
+    @Published var callerEnabled: Bool {
+        didSet { defaults.set(callerEnabled, forKey: Keys.caller); applyToManagers() }
     }
     @Published var particlesEnabled: Bool {
         didSet { defaults.set(particlesEnabled, forKey: Keys.particles) }
@@ -28,6 +31,7 @@ final class SettingsStore: ObservableObject {
         static let particles = "settings.particlesEnabled"
         static let popups = "settings.popupsEnabled"
         static let flash = "settings.flashEnabled"
+        static let caller = "settings.callerEnabled"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -37,5 +41,15 @@ final class SettingsStore: ObservableObject {
         particlesEnabled = defaults.object(forKey: Keys.particles) as? Bool ?? true
         popupsEnabled = defaults.object(forKey: Keys.popups) as? Bool ?? true
         flashEnabled = defaults.object(forKey: Keys.flash) as? Bool ?? true
+        callerEnabled = defaults.object(forKey: Keys.caller) as? Bool ?? true
+        applyToManagers()
+    }
+
+    /// Pushes the toggles into the singletons that actually produce feedback —
+    /// without this the Settings switches changed nothing.
+    private func applyToManagers() {
+        SoundManager.shared.isEnabled = soundEnabled
+        HapticManager.shared.isEnabled = hapticsEnabled
+        SpeechCaller.shared.isEnabled = callerEnabled
     }
 }

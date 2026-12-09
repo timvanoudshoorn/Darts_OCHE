@@ -119,6 +119,7 @@ struct X01GameView: View {
 
     private func handleThrow(_ dart: Dart) {
         let playerName = engine.currentPlayer.name
+        let visitTotal = turnTotal + dart.points
         let outcome = engine.throwDart(dart)
         flashDart = dart
 
@@ -128,12 +129,14 @@ struct X01GameView: View {
             flashColor = Theme.bust
             HapticManager.shared.bust()
             SoundManager.shared.play(.bust)
+            SpeechCaller.shared.callBust()
 
         case .checkout:
             popup = .gameOver(winner: playerName)
             flashColor = Theme.scoreCheckout
             HapticManager.shared.checkout()
             SoundManager.shared.play(.checkout)
+            SpeechCaller.shared.callGameShot(playerName)
             withAnimation { showConfetti = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                 showGameOver = true
@@ -143,6 +146,7 @@ struct X01GameView: View {
             popup = .turnDone(next: engine.currentPlayer.name)
             HapticManager.shared.turnAdvance()
             SoundManager.shared.play(.turnAdvance)
+            SpeechCaller.shared.callVisit(visitTotal)
 
         case .normal:
             if dart.multiplier != .single || dart.isBull {

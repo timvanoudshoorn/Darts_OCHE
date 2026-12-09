@@ -22,6 +22,9 @@ final class SoundManager {
     }
 
     private init() {
+        // Play over other audio and respect the ring/silent switch like a game.
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
         for effect in [SoundEffect.dartHit, .doubleHit, .tripleHit, .bullHit, .bust, .checkout, .turnAdvance, .buttonTap] {
             guard let url = Bundle.main.url(forResource: effect.rawValue, withExtension: "caf")
                 ?? Bundle.main.url(forResource: effect.rawValue, withExtension: "wav")

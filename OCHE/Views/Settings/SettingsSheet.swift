@@ -27,11 +27,13 @@ struct SettingsSheet: View {
                 VStack(spacing: 0) {
                     toggleRow("Sound Effects", icon: "speaker.wave.2.fill", isOn: $settings.soundEnabled)
                     divider
+                    toggleRow("Voice Caller", icon: "mic.fill", isOn: $settings.callerEnabled)
+                    divider
                     toggleRow("Haptics", icon: "iphone.radiowaves.left.and.right", isOn: $settings.hapticsEnabled)
                     divider
-                    toggleRow("Particles", icon: "sparkles", isOn: $settings.particlesEnabled)
+                    toggleRow("Confetti", icon: "sparkles", isOn: $settings.particlesEnabled)
                     divider
-                    toggleRow("Popups", icon: "bubble.middle.top.fill", isOn: $settings.popupsEnabled)
+                    toggleRow("Score Popups", icon: "bubble.middle.top.fill", isOn: $settings.popupsEnabled)
                     divider
                     toggleRow("Screen Flash", icon: "bolt.fill", isOn: $settings.flashEnabled)
                 }
@@ -51,7 +53,7 @@ struct SettingsSheet: View {
             }
             .padding(20)
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
 
