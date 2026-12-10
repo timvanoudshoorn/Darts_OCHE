@@ -41,17 +41,7 @@ struct SetupView: View {
             AmbientBackground()
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(mode.title.uppercased())
-                            .font(OcheFont.heading(32))
-                            .foregroundStyle(Theme.accent)
-                        Text(mode.subtitle)
-                            .font(OcheFont.body(14))
-                            .foregroundStyle(Theme.textSecondary)
-                    }
-                    .padding(.top, 8)
-
+                VStack(alignment: .leading, spacing: 16) {
                     playersSection
                     optionsSection
 
@@ -59,43 +49,48 @@ struct SetupView: View {
                         bullThrowSection
                     }
 
-                    Button {
-                        let names = PlayerName.resolve(playerNames)
-                        config.players = names.map { GamePlayer(name: $0) }
-                        config.playerInputModes = playerNames.indices.map { inputMode(for: $0) }
-                        if supportsTypedTotals {
-                            // Remember each named player's choice for every future game.
-                            for i in names.indices where !PlayerName.isPlaceholder(names[i]) {
-                                PlayerPreferences.setInputMode(inputMode(for: i), for: names[i])
-                            }
-                        }
-                        SetupMemory.save(mode, names: playerNames.map(PlayerName.clean), config: config, throwForBull: throwForBull)
-                        if throwForBull, playerNames.count > 1 {
-                            router.path.append(Route.bullThrow(mode, config))
-                        } else {
-                            router.path.append(Route.play(mode, config))
-                        }
-                    } label: {
-                        Text("START")
-                            .font(OcheFont.heading(22))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, Spacing.lg)
-                            .background(
-                                RoundedRectangle(cornerRadius: Corner.xl)
-                                    .fill(Theme.accent)
-                            )
-                            .foregroundStyle(Color.black)
-                    }
-                    .buttonStyle(SquashButtonStyle())
-                    .padding(.top, Spacing.sm)
-                    .padding(.bottom, Spacing.xxxl)
                 }
-                .padding(Spacing.xl)
+                .padding(.horizontal, Spacing.xl)
+                .padding(.vertical, Spacing.sm)
             }
         }
-        .navigationTitle("Setup")
+        // Pinned, so starting never needs scrolling.
+        .safeAreaInset(edge: .bottom) { startButton }
+        .navigationTitle(mode.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
+    }
+
+    private var startButton: some View {
+        Button(action: start) {
+            Text("START")
+                .font(OcheFont.heading(22))
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.accent))
+                .foregroundStyle(Theme.onAccent)
+        }
+        .buttonStyle(SquashButtonStyle())
+        .padding(.horizontal, Spacing.xl)
+        .padding(.vertical, Spacing.sm)
+        .background(Theme.background.opacity(0.92))
+    }
+
+    private func start() {
+        let names = PlayerName.resolve(playerNames)
+        config.players = names.map { GamePlayer(name: $0) }
+        config.playerInputModes = playerNames.indices.map { inputMode(for: $0) }
+        if supportsTypedTotals {
+            // Remember each named player's choice for every future game.
+            for i in names.indices where !PlayerName.isPlaceholder(names[i]) {
+                PlayerPreferences.setInputMode(inputMode(for: i), for: names[i])
+            }
+        }
+        SetupMemory.save(mode, names: playerNames.map(PlayerName.clean), config: config, throwForBull: throwForBull)
+        if throwForBull, playerNames.count > 1 {
+            router.path.append(Route.bullThrow(mode, config))
+        } else {
+            router.path.append(Route.play(mode, config))
+        }
     }
 
     // MARK: Players
@@ -103,12 +98,6 @@ struct SetupView: View {
     private var playersSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             sectionHeader("Players")
-
-            if supportsTypedTotals {
-                Text("Choose how each player enters scores. It is remembered for every game.")
-                    .font(OcheFont.body(13))
-                    .foregroundStyle(Theme.textSecondary)
-            }
 
             ForEach(playerNames.indices, id: \.self) { i in
                 VStack(alignment: .leading, spacing: 8) {

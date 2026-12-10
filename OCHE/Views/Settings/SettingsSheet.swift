@@ -26,7 +26,7 @@ struct SettingsSheet: View {
         } message: {
             Text("Match history, player profiles, photos and saved input choices are removed from this iPhone. This cannot be undone.")
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
 

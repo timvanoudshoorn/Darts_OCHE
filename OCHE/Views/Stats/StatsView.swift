@@ -28,10 +28,27 @@ struct StatsView: View {
 
     /// Header, player picker and the chosen player's dashboard.
     private var page: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("STATS")
-                .font(OcheFont.heading(32))
-                .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("STATS")
+                    .font(OcheFont.heading(32))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                // Matches are saved even when nobody entered a name, so this
+                // does not depend on there being profiles.
+                if !matches.isEmpty {
+                    NavigationLink(destination: matchList) {
+                        Text("All matches")
+                            .font(OcheFont.bodyBold(14))
+                            .foregroundStyle(Theme.textPrimary)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                            .background(Capsule().fill(Theme.surface))
+                            .overlay(Capsule().strokeBorder(Theme.stroke, lineWidth: 1))
+                    }
+                    .buttonStyle(SquashButtonStyle())
+                }
+            }
 
             if profiles.isEmpty {
                 emptyState
@@ -44,23 +61,10 @@ struct StatsView: View {
                     statGrid(profile)
                 }
             }
-
-            // Matches are saved even when nobody entered a name, so this
-            // does not depend on there being profiles.
-            if !matches.isEmpty {
-                NavigationLink(destination: matchList) {
-                    Text("All matches")
-                        .font(OcheFont.heading(19))
-                        .foregroundStyle(Theme.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .cardStyle(cornerRadius: Corner.lg)
-                }
-                .buttonStyle(SquashButtonStyle())
-            }
         }
         .padding(.horizontal, 20)
-        .padding(.top, 8)
-        .padding(.bottom, 16)
+        .padding(.top, 4)
+        .padding(.bottom, 10)
     }
 
     // MARK: Empty state
@@ -127,7 +131,7 @@ struct StatsView: View {
                     .font(OcheFont.heading(22))
                     .foregroundStyle(Theme.textPrimary)
             }
-            .scaledSquare(88, relativeTo: .title3)
+            .scaledSquare(64, relativeTo: .title3)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(won) of \(played) won")
@@ -139,7 +143,7 @@ struct StatsView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(Spacing.lg)
+        .padding(Spacing.md)
         .cardStyle(cornerRadius: Corner.xxl)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(won) of \(played) matches won")
@@ -175,7 +179,8 @@ struct StatsView: View {
                 .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
         .cardStyle(cornerRadius: Corner.lg)
         .accessibilityElement(children: .combine)
     }
@@ -204,7 +209,7 @@ struct StatsView: View {
         let values = recentAverages(for: profile.name)
         let top = max(values.max() ?? 0, 1)
 
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text("3-DART AVERAGE · 301 / 501")
                     .font(OcheFont.label(13))
@@ -229,10 +234,10 @@ struct StatsView: View {
                         RoundedRectangle(cornerRadius: 4)
                             .fill(index == values.count - 1 ? Theme.accent : Color.white.opacity(0.18))
                             .frame(maxWidth: 28)
-                            .frame(height: max(4, 90 * CGFloat(value / top)))
+                            .frame(height: max(4, 56 * CGFloat(value / top)))
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: 90, alignment: .bottomLeading)
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .bottomLeading)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("3-dart average over your last \(values.count) matches")
                 .accessibilityValue(String(format: "Latest %.1f, best %.1f", values.last ?? 0, top))
@@ -242,7 +247,7 @@ struct StatsView: View {
                     .foregroundStyle(Theme.textSecondary)
             }
         }
-        .padding(Spacing.lg)
+        .padding(Spacing.md)
         .cardStyle(cornerRadius: Corner.xxl)
     }
 

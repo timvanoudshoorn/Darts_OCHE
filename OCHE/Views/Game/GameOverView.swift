@@ -70,7 +70,7 @@ struct GameOverView: View {
 
     /// Header, player tabs, the chosen player's stats and the actions.
     private var page: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 10) {
             header
 
             if players.count > 1 {
@@ -86,31 +86,32 @@ struct GameOverView: View {
 
             Spacer(minLength: 0)
 
-            VStack(spacing: 10) {
-                Button(action: { (onPlayAgain ?? defaultPlayAgain)() }) {
-                    Text("PLAY AGAIN")
-                        .font(OcheFont.heading(20))
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.accent))
-                        .foregroundStyle(Color.black)
-                }
+            HStack(spacing: 10) {
                 Button(action: { (onHome ?? defaultHome)() }) {
                     Text("HOME")
                         .font(OcheFont.heading(18))
-                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .frame(width: 110)
+                        .frame(minHeight: 54)
                         .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.surface))
                         .overlay(RoundedRectangle(cornerRadius: Corner.xl).strokeBorder(Theme.stroke, lineWidth: 1))
                         .foregroundStyle(Theme.textPrimary)
+                }
+                Button(action: { (onPlayAgain ?? defaultPlayAgain)() }) {
+                    Text("PLAY AGAIN")
+                        .font(OcheFont.heading(20))
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.accent))
+                        .foregroundStyle(Color.black)
                 }
             }
             .buttonStyle(SquashButtonStyle())
         }
         .padding(.horizontal, Spacing.xl)
-        .padding(.top, 12)
-        .padding(.bottom, Spacing.lg)
+        .padding(.top, 8)
+        .padding(.bottom, Spacing.md)
     }
 
-    /// The winner's name, big and centred.
+    /// The winner's face and name, big and centred.
     private var header: some View {
         VStack(spacing: 0) {
             Text(winnerIndex != nil ? "WINNER" : (isDraw ? "RESULT" : "SESSION COMPLETE"))
@@ -118,10 +119,10 @@ struct GameOverView: View {
                 .tracking(3)
                 .foregroundStyle(Theme.textSecondary)
             if let winnerIndex {
-                PlayerAvatar(name: players[winnerIndex].name, size: 72)
-                    .padding(.vertical, 4)
+                PlayerAvatar(name: players[winnerIndex].name, size: 68)
+                    .padding(.top, 6)
                 Text(players[winnerIndex].name.uppercased())
-                    .font(OcheFont.scoreDisplay(72))
+                    .font(OcheFont.scoreDisplay(68))
                     .foregroundStyle(Theme.accent)
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
@@ -141,7 +142,6 @@ struct GameOverView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, Spacing.sm)
     }
 
     /// 3-dart averages next to each other as bars. Only for 301/501, the one
@@ -149,7 +149,7 @@ struct GameOverView: View {
     private var averageComparison: some View {
         let all = stats
         let best = max(all.map(\.threeDartAverage).max() ?? 0, 1)
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 6) {
             Text("3-DART AVERAGE")
                 .font(OcheFont.label(13))
                 .tracking(1)
@@ -179,7 +179,7 @@ struct GameOverView: View {
                 .accessibilityLabel("\(players[i].name), average \(String(format: "%.1f", all[i].threeDartAverage))")
             }
         }
-        .padding(Spacing.lg)
+        .padding(Spacing.md)
         .cardStyle(cornerRadius: Corner.xl)
     }
 
@@ -223,43 +223,42 @@ struct GameOverView: View {
         let s = stats[i]
         let isWinner = i == winnerIndex
 
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(players[i].name.uppercased())
-                    .font(OcheFont.heading(18))
-                    .foregroundStyle(isWinner ? Theme.accent : Theme.textPrimary)
-                if isWinner {
-                    Image(systemName: "crown.fill")
-                        .foregroundStyle(Theme.amber)
-                        .accessibilityLabel("Winner")
-                }
-                Spacer()
-                if let extra = extraInfo(i) {
-                    Text(extra)
-                        .font(OcheFont.body(13))
-                        .foregroundStyle(Theme.textSecondary)
+        return VStack(alignment: .leading, spacing: 6) {
+            // The tab above already says whose numbers these are.
+            if players.count == 1 || extraInfo(i) != nil {
+                HStack {
+                    Text(players[i].name.uppercased())
+                        .font(OcheFont.heading(16))
+                        .foregroundStyle(isWinner ? Theme.accent : Theme.textPrimary)
+                        .lineLimit(1)
+                    Spacer()
+                    if let extra = extraInfo(i) {
+                        Text(extra)
+                            .font(OcheFont.body(13))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
                 }
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 statBlock("3-DART AVG", String(format: "%.1f", s.threeDartAverage))
                 statBlock("FIRST 9 AVG", String(format: "%.1f", s.firstNineAverage))
                 statBlock("CHECKOUT %", s.checkoutAttempts > 0 ? String(format: "%.0f%%", s.checkoutPercentage) : "—")
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 statBlock("HIGHEST", "\(s.highestTurn)")
                 statBlock("HIGHEST CO", s.highestCheckout > 0 ? "\(s.highestCheckout)" : "—")
                 statBlock("BEST LEG", s.bestLegDarts.map { "\($0) darts" } ?? "—")
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 scoreChip("100+", s.oneHundredPlus)
                 scoreChip("140+", s.oneFortyPlus)
                 scoreChip("180", s.oneEightys)
             }
         }
-        .padding(Spacing.md)
+        .padding(10)
         .cardStyle(cornerRadius: Corner.xl, isHighlighted: isWinner, highlightColor: Theme.accent)
     }
 
@@ -275,7 +274,7 @@ struct GameOverView: View {
                 .foregroundStyle(Theme.textSecondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
+        .padding(.vertical, 5)
         .background(Capsule().fill(Theme.surfaceElevated))
         .accessibilityElement(children: .combine)
     }
@@ -292,7 +291,7 @@ struct GameOverView: View {
                 .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
+        .padding(.vertical, 5)
         .background(RoundedRectangle(cornerRadius: Corner.md).fill(Theme.surface))
     }
 

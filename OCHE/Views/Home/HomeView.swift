@@ -1,10 +1,13 @@
 import SwiftUI
+import SwiftData
 
-/// The home screen: the board, one big button to start, a one-tap rematch of
-/// the last game and every game mode as a tile.
+/// The home screen, all on one screen: the board, the club's numbers, one big
+/// button to start and a one-tap rematch of the last game.
 struct HomeView: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Query private var profiles: [PlayerProfile]
+    @Query private var matches: [MatchRecord]
     @State private var showSettings = false
     @State private var boardLanded = false
     @State private var lastPlayed: (mode: GameMode, snapshot: SetupMemory.Snapshot)? = nil
@@ -21,7 +24,8 @@ struct HomeView: View {
         ZStack {
             AmbientBackground()
 
-            ScrollView { menu }
+            // Scrolls only when large text or a small phone needs it.
+            FitOrScroll { menu }
         }
         .onAppear {
             lastPlayed = SetupMemory.lastPlayed()
@@ -39,7 +43,7 @@ struct HomeView: View {
     }
 
     private var menu: some View {
-        VStack(alignment: .leading, spacing: Spacing.lg) {
+        VStack(alignment: .leading, spacing: Spacing.md) {
             HStack(spacing: 10) {
                 Image("Logo")
                     .resizable()
@@ -65,13 +69,31 @@ struct HomeView: View {
                 .accessibilityLabel("Settings")
             }
 
+            Spacer(minLength: 0)
+
             heroBoard
+
+            Spacer(minLength: 0)
+
+            if matches.isEmpty {
+                VStack(spacing: 2) {
+                    Text("Step up to the oche")
+                        .font(OcheFont.heading(26))
+                        .foregroundStyle(Theme.textPrimary)
+                    Text("Seven games, one board.")
+                        .font(OcheFont.body(15))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                clubStats
+            }
 
             NavigationLink(value: Route.modeSelect) {
                 Text("NEW GAME")
                     .font(OcheFont.heading(24))
                     .tracking(1)
-                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .frame(maxWidth: .infinity, minHeight: 60)
                     .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.accent))
                     .foregroundStyle(Theme.onAccent)
                     .shadow(color: Theme.accent.opacity(0.3), radius: 14, y: 6)
@@ -82,50 +104,65 @@ struct HomeView: View {
                 rematchCard(lastPlayed.mode, lastPlayed.snapshot)
             }
 
-            Text("Quick start")
-                .font(OcheFont.heading(20))
-                .foregroundStyle(Theme.textPrimary)
-                .padding(.top, Spacing.sm)
-                .accessibilityAddTraits(.isHeader)
-
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                ForEach(Self.tileOrder) { mode in
-                    NavigationLink(value: Route.setup(mode)) {
-                        ModeTile(mode: mode)
-                    }
-                    .buttonStyle(SquashButtonStyle())
-                }
-            }
-
             Text("OCHE · \(versionString)")
                 .font(OcheFont.label(11))
                 .foregroundStyle(Theme.textTertiary)
                 .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, Spacing.xl)
-        .padding(.vertical, Spacing.md)
+        .padding(.vertical, Spacing.sm)
     }
 
-    /// The board, lit from behind. It spins into place when the app opens.
+    /// The board, lit from behind, as large as the screen leaves room for. It
+    /// spins into place when the app opens.
     private var heroBoard: some View {
         Dartboard()
-            .frame(height: PlayerGridLayout.hasTallScreen ? 300 : 220)
-            .overlay(Circle().strokeBorder(Theme.accent.opacity(0.55), lineWidth: 2).padding(-6))
+            .overlay(Circle().strokeBorder(Theme.accent.opacity(0.55), lineWidth: 2).padding(-7))
+            .overlay(Circle().strokeBorder(Theme.accent.opacity(0.16), lineWidth: 1).padding(-17))
             .shadow(color: .black.opacity(0.6), radius: 18, y: 12)
             .rotationEffect(.degrees(boardLanded ? 0 : -54))
             .scaleEffect(boardLanded ? 1 : 0.88)
             .background(
                 Circle()
-                    .fill(Theme.accent.opacity(0.22))
-                    .blur(radius: 46)
+                    .fill(Theme.accent.opacity(0.24))
+                    .blur(radius: 48)
             )
+            .padding(18)
+            .frame(minHeight: 190, idealHeight: 230, maxHeight: 370)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, Spacing.sm)
             .accessibilityHidden(true)
     }
 
-    /// 301/501 first: it is what most games are.
-    private static let tileOrder: [GameMode] = [.standard, .cricket, .aroundTheClock, .countUp, .killer, .halveIt, .practice170]
+    /// Three numbers over everyone who plays on this phone.
+    private var clubStats: some View {
+        let best = profiles.map(\.bestCheckoutPoints).max() ?? 0
+        return HStack(spacing: 0) {
+            clubStat("\(matches.count)", matches.count == 1 ? "Match" : "Matches")
+            statDivider
+            clubStat("\(profiles.reduce(0) { $0 + $1.total180s })", "180s")
+            statDivider
+            clubStat(best > 0 ? "\(best)" : "—", "Best checkout")
+        }
+        .padding(.vertical, 10)
+        .cardStyle(cornerRadius: Corner.xl)
+    }
+
+    private var statDivider: some View {
+        Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1, height: 30)
+    }
+
+    private func clubStat(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 0) {
+            Text(value)
+                .font(OcheFont.heading(24))
+                .foregroundStyle(Theme.textPrimary)
+            Text(label)
+                .font(OcheFont.body(12))
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
 
     private func rematchCard(_ mode: GameMode, _ snapshot: SetupMemory.Snapshot) -> some View {
         let names = PlayerName.resolve(snapshot.names)
@@ -175,37 +212,6 @@ struct HomeView: View {
         } else {
             router.path.append(Route.play(mode, config))
         }
-    }
-}
-
-/// A game mode on the home screen: its colour as a short strip, title and a
-/// few words.
-private struct ModeTile: View {
-    let mode: GameMode
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Capsule()
-                .fill(mode.accentColor)
-                .frame(width: 28, height: 4)
-            Spacer(minLength: Spacing.sm)
-            Text(mode.title)
-                .font(OcheFont.heading(19))
-                .foregroundStyle(Theme.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(mode.shortSubtitle)
-                .font(OcheFont.body(13))
-                .foregroundStyle(Theme.textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, minHeight: 82, alignment: .leading)
-        .cardStyle(cornerRadius: Corner.xl)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(mode.title). \(mode.subtitle)")
     }
 }
 

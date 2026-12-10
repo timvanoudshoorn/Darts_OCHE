@@ -88,6 +88,13 @@ especially on a small screen.
 - Check on a device: board size on game screens, photo picker, tab bar,
   sound with the silent switch on.
 
+## Build 16 (2026-12-11), not built yet
+
+- Player editor: preferred scoring method, used as that player's default.
+- A picked profile photo can be moved and zoomed before it is saved.
+- Home fits one screen: Quick start tiles removed, club stats added.
+- Game over, Stats and Settings made compact; START pinned on the setup screen.
+
 ## Open
 - [ ] Fixed 11pt icon fonts in KillerGameView / NumberPad -> scale with Dynamic Type
 - [ ] ModeCard: clipShape cuts off the card shadow

@@ -15,7 +15,15 @@ struct PlayerEditorView: View {
     @State private var colorHex: Int
     @State private var photo: Data?
     @State private var pickedItem: PhotosPickerItem? = nil
+    /// A freshly picked photo waiting to be framed.
+    @State private var cropping: CropItem? = nil
+    @State private var inputMode: InputMode
     @State private var confirmDelete = false
+
+    private struct CropItem: Identifiable {
+        let id = UUID()
+        let image: UIImage
+    }
 
     init(profile: PlayerProfile?) {
         self.profile = profile
@@ -24,6 +32,7 @@ struct PlayerEditorView: View {
         let fallback = profile.map { PlayerPalette.automatic(for: $0.name) } ?? PlayerPalette.colors[0]
         _colorHex = State(initialValue: chosen != 0 ? chosen : fallback)
         _photo = State(initialValue: profile?.photoData)
+        _inputMode = State(initialValue: profile.flatMap { PlayerPreferences.inputMode(for: $0.name) } ?? .perDart)
     }
 
     private var cleanName: String { PlayerName.clean(name) }
@@ -74,6 +83,8 @@ struct PlayerEditorView: View {
                         }
                     }
 
+                    scoringChoice
+
                     colorGrid
 
                     if profile != nil {
@@ -93,11 +104,18 @@ struct PlayerEditorView: View {
             guard let item else { return }
             Task { @MainActor in
                 if let data = try? await item.loadTransferable(type: Data.self),
-                   let small = Self.thumbnail(from: data) {
-                    photo = small
+                   let image = Self.workingCopy(from: data) {
+                    cropping = CropItem(image: image)
                 }
                 pickedItem = nil
             }
+        }
+        .fullScreenCover(item: $cropping) { item in
+            PhotoCropView(
+                image: item.image,
+                onCancel: { cropping = nil },
+                onDone: { photo = $0; cropping = nil }
+            )
         }
         .confirmationDialog("Delete this player?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete Player", role: .destructive, action: delete)
@@ -146,6 +164,27 @@ struct PlayerEditorView: View {
         }
     }
 
+    /// How this player enters scores. Every game starts with this choice.
+    private var scoringChoice: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("SCORING")
+                .font(OcheFont.label(13))
+                .foregroundStyle(Theme.textTertiary)
+            Picker("Scoring", selection: $inputMode) {
+                ForEach(InputMode.allCases, id: \.self) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            Text(inputMode == .perDart
+                 ? "Tap every dart you throw."
+                 : "Type the total of your three darts.")
+                .font(OcheFont.body(13))
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var colorGrid: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("COLOUR")
@@ -190,6 +229,7 @@ struct PlayerEditorView: View {
             new.photoData = photo
             modelContext.insert(new)
         }
+        PlayerPreferences.setInputMode(inputMode, for: cleanName)
         try? modelContext.save()
         dismiss()
     }
@@ -213,17 +253,17 @@ struct PlayerEditorView: View {
         dismiss()
     }
 
-    /// A 320 px square from the middle of the picked photo: sharp enough for
-    /// every avatar and small enough to store with the profile.
-    private static func thumbnail(from data: Data) -> Data? {
+    /// The picked photo, scaled down so dragging and zooming stay smooth.
+    private static func workingCopy(from data: Data) -> UIImage? {
         guard let image = UIImage(data: data), image.size.width > 0, image.size.height > 0 else { return nil }
-        let side: CGFloat = 320
-        let scale = side / min(image.size.width, image.size.height)
-        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let longest = max(image.size.width, image.size.height)
+        let limit: CGFloat = 2048
+        guard longest > limit else { return image }
+        let size = CGSize(width: image.size.width * limit / longest, height: image.size.height * limit / longest)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).jpegData(withCompressionQuality: 0.85) { _ in
-            image.draw(in: CGRect(x: (side - size.width) / 2, y: (side - size.height) / 2, width: size.width, height: size.height))
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
         }
     }
 }
