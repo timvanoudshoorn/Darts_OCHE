@@ -132,6 +132,17 @@ class GameEngineBase<State: Codable & Equatable>: ObservableObject {
         canUndo = !history.isEmpty
     }
 
+    /// Runs `block` (which may call `mutate` several times, e.g. one per dart of
+    /// a typed-in visit) and folds all of it into a single undo step.
+    func batch(_ block: () -> Void) {
+        let before = history.count
+        block()
+        if history.count > before + 1 {
+            history.removeSubrange((before + 1)...)
+        }
+        canUndo = !history.isEmpty
+    }
+
     /// Restore the state to exactly how it was before the last `mutate` call.
     /// Returns `false` if there is nothing to undo.
     @discardableResult

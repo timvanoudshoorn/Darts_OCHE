@@ -174,21 +174,51 @@ struct CricketBoard: View {
             }
 
             ForEach(CricketState.numbers, id: \.self) { number in
+                let allClosed = engine.players.indices.allSatisfy { engine.marks(player: $0, number: number) >= 3 }
                 HStack {
-                    Text(number == 25 ? "B" : "\(number)")
-                        .font(OcheFont.heading(18))
-                        .foregroundStyle(Theme.textSecondary)
+                    NumberBadge(number: number, dimmed: allClosed)
                         .frame(width: 44)
 
                     ForEach(engine.players.indices, id: \.self) { i in
                         MarkSymbol(marks: engine.marks(player: i, number: number), accent: accent)
                             .frame(maxWidth: .infinity)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10)
+                                    .fill(i == engine.currentPlayerIndex ? accent.opacity(0.10) : Color.clear)
+                            )
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("\(engine.players[i].name), \(number == 25 ? "Bull" : "\(number)")")
+                            .accessibilityValue("\(min(engine.marks(player: i, number: number), 3)) of 3 marks")
                     }
                 }
+                .opacity(allClosed ? 0.45 : 1)
             }
         }
         .padding(Spacing.md)
         .cardStyle(cornerRadius: Corner.xl)
+    }
+}
+
+/// A mini dartboard number: black disc, white bold numeral (bull = red ring on green).
+struct NumberBadge: View {
+    var number: Int
+    var dimmed: Bool = false
+
+    var body: some View {
+        ZStack {
+            if number == 25 {
+                Circle().fill(Color(hex: 0x2E9B55))
+                Circle().fill(Color(hex: 0xC63A35)).padding(7)
+            } else {
+                Circle().fill(Color(hex: 0x0E0E0E))
+                Circle().strokeBorder(dimmed ? Theme.textTertiary : Color(hex: 0xC63A35), lineWidth: 1.5)
+                Text("\(number)")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+        }
+        .frame(width: 30, height: 30)
+        .accessibilityHidden(true)
     }
 }
 

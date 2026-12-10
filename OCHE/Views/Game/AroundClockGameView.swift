@@ -131,26 +131,32 @@ struct AroundClockGameView: View {
         // the old simplePad's `?? 0` behavior rather than force-unwrapping.
         let target = engine.currentTarget(for: engine.currentPlayerIndex) ?? 0
 
+        // Hit or miss is all this game needs. When multipliers count, a
+        // double/triple skips ahead, so those two stay as small extras next to
+        // the big HIT (a plain HIT is a single).
         VStack(spacing: 8) {
-            if target == 25 {
-                // Bull only ever supports Single/Double on a real board —
-                // `Dart.init` silently downgrades triple-bull to double, so
-                // looping the generic multiplier list here would render a
-                // second, duplicate double-bull button. Two explicit
-                // buttons avoids that entirely.
-                HStack(spacing: 8) {
-                    bullButton(.single, label: "BULL")
-                    bullButton(.double, label: "D-BULL")
+            HStack(spacing: 8) {
+                HitMissButton(title: "HIT", subtitle: target == 25 ? "Bull" : "\(target)", systemImage: "checkmark", tint: accent, height: 76) {
+                    handleThrow(Dart(value: target, multiplier: .single))
                 }
-            } else {
-                HStack(spacing: 8) {
-                    ForEach(Multiplier.allCases) { mult in
-                        targetButton(target, mult)
+                .frame(maxWidth: .infinity)
+
+                if engine.multipliersCount {
+                    HitMissButton(title: "D", subtitle: "Double", tint: Theme.double, height: 76) {
+                        handleThrow(Dart(value: target, multiplier: .double))
+                    }
+                    .frame(width: 96)
+
+                    if target != 25 {
+                        HitMissButton(title: "T", subtitle: "Triple", tint: Theme.triple, height: 76) {
+                            handleThrow(Dart(value: target, multiplier: .triple))
+                        }
+                        .frame(width: 96)
                     }
                 }
             }
 
-            NumberPadButton(dart: Dart.miss, state: .normal, accent: accent, customLabel: "MISS") {
+            HitMissButton(title: "MISS", tint: Theme.textSecondary, filled: false, height: 56) {
                 handleThrow(Dart.miss)
             }
         }

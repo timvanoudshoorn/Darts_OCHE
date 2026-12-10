@@ -87,6 +87,28 @@ final class HalveItEngine: GameEngineBase<HalveItState> {
         }
     }
 
+    /// Whether a round score can be made with three darts at this round's
+    /// target (e.g. 25 is impossible on "20"). 0 is always possible (a miss).
+    func canScore(_ total: Int) -> Bool {
+        roundDarts(total) != nil
+    }
+
+    private func roundDarts(_ total: Int) -> [Dart]? {
+        let target = current.currentTarget
+        return VisitDecomposer.darts(total: total, count: 3, allowed: { self.points(of: $0, toward: target) > 0 })
+    }
+
+    /// Plays a typed-in round score (0 = missed everything, so the total halves).
+    @discardableResult
+    func throwVisit(total: Int) -> HalveItOutcome {
+        guard let darts = roundDarts(total) else { return .normal }
+        var last: HalveItOutcome = .normal
+        batch {
+            for dart in darts { last = throwDart(dart) }
+        }
+        return last
+    }
+
     @discardableResult
     func throwDart(_ dart: Dart) -> HalveItOutcome {
         guard !isGameOver else { return .normal }

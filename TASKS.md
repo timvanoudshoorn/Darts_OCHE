@@ -5,7 +5,6 @@ marked (unbuilt) must be built and tested on a Mac (Cmd+U) before release.
 
 ## Open
 - [ ] Split brand colour from Standard-mode orange (one colour, one meaning)
-- [ ] Option to keep popups until tapped (timed popups are hard for some people)
 - [ ] Fixed 11pt icon fonts in KillerGameView / NumberPad -> scale with Dynamic Type
 - [ ] ModeCard: clipShape cuts off the card shadow
 - [ ] Check game screens at the largest Dynamic Type sizes (needs simulator)

@@ -31,7 +31,8 @@ enum OcheFont {
 
     /// Big scoreboard numbers (remaining score, totals).
     static func scoreDisplay(_ size: CGFloat = 96) -> Font {
-        scaled(bold, size)
+        // Tabular digits so a changing score never makes the layout jiggle.
+        scaled(bold, size).monospacedDigit()
     }
 
     /// Section headings, mode titles.

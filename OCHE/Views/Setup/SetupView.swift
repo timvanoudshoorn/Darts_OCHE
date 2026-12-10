@@ -7,6 +7,10 @@ struct SetupView: View {
     @EnvironmentObject private var router: AppRouter
     @State private var playerNames: [String]
     @State private var config = GameLaunchConfig()
+    /// Remembers the last chosen way of entering scores.
+    /// Scoring input picked in this setup, by player index. Anyone not listed
+    /// uses what they chose in earlier games (see `PlayerPreferences`).
+    @State private var chosenModes: [Int: InputMode] = [:]
     @State private var throwForBull = true
 
     init(mode: GameMode) {
@@ -43,6 +47,13 @@ struct SetupView: View {
 
                     Button {
                         config.players = playerNames.map { GamePlayer(name: $0.isEmpty ? "Player" : $0) }
+                        config.playerInputModes = playerNames.indices.map { inputMode(for: $0) }
+                        if supportsTypedTotals {
+                            // Remember each named player's choice for every future game.
+                            for i in playerNames.indices where !playerNames[i].isEmpty {
+                                PlayerPreferences.setInputMode(inputMode(for: i), for: playerNames[i])
+                            }
+                        }
                         if throwForBull {
                             router.path.append(Route.bullThrow(mode, config))
                         } else {
@@ -77,23 +88,49 @@ struct SetupView: View {
         VStack(alignment: .leading, spacing: 12) {
             sectionHeader("Players")
 
+            if supportsTypedTotals {
+                Text("Choose how each player enters scores. It is remembered for every game.")
+                    .font(OcheFont.body(13))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+
             ForEach(playerNames.indices, id: \.self) { i in
                 HStack {
-                    Image(systemName: "person.fill")
+                    // Initial in a tinted disc: reads as "a person", and
+                    // updates as the name is typed.
+                    Text(initial(for: playerNames[i], slot: i))
+                        .font(OcheFont.heading(16))
                         .foregroundStyle(mode.accentColor)
-                        .frame(width: 24)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(mode.accentColor.opacity(0.16)))
+                        .overlay(Circle().strokeBorder(mode.accentColor.opacity(0.45), lineWidth: 1))
+                        .accessibilityHidden(true)
                     TextField("Player \(i + 1)", text: $playerNames[i])
                         .font(OcheFont.body(17))
                         .textFieldStyle(.plain)
+                        .textInputAutocapitalization(.words)
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
                         .foregroundStyle(Theme.textPrimary)
+
+                    if supportsTypedTotals {
+                        inputMenu(for: i)
+                    }
 
                     if canRemovePlayer {
                         Button {
+                            // Keep each remaining player's choice with them.
+                            var shifted: [Int: InputMode] = [:]
+                            for (k, v) in chosenModes where k != i { shifted[k > i ? k - 1 : k] = v }
+                            chosenModes = shifted
                             playerNames.remove(at: i)
                         } label: {
                             Image(systemName: "minus.circle.fill")
+                                .font(.system(size: 22))
                                 .foregroundStyle(Theme.bust)
+                                .frame(width: 44, height: 44)
                         }
+                        .accessibilityLabel("Remove \(playerNames[i].isEmpty ? "player \(i + 1)" : playerNames[i])")
                     }
                 }
                 .padding(Spacing.md)
@@ -117,6 +154,12 @@ struct SetupView: View {
                 .buttonStyle(SquashButtonStyle())
             }
         }
+    }
+
+    private func initial(for name: String, slot: Int) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        if let first = trimmed.first(where: { $0.isLetter }) { return String(first).uppercased() }
+        return "\(slot + 1)"
     }
 
     // MARK: Throw for the bull
@@ -170,6 +213,41 @@ struct SetupView: View {
         case .halveIt, .practice170:
             EmptyView()
         }
+    }
+
+    private var supportsTypedTotals: Bool {
+        [GameMode.standard, .countUp, .halveIt, .practice170].contains(mode)
+    }
+
+    /// The player's preferred scoring input: what they picked in this setup,
+    /// else what they chose in earlier games, else per dart.
+    private func inputMode(for index: Int) -> InputMode {
+        chosenModes[index] ?? PlayerPreferences.inputMode(for: playerNames[index]) ?? .perDart
+    }
+
+    /// A labelled pill that flips between the two ways of entering scores.
+    /// Text plus icon (not icon alone), 44pt tall, one tap to switch.
+    private func inputMenu(for index: Int) -> some View {
+        let current = inputMode(for: index)
+        return Button {
+            chosenModes[index] = current == .perDart ? .visitTotal : .perDart
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: current == .perDart ? "hand.tap.fill" : "number.square.fill")
+                    .font(.system(size: 14, weight: .bold))
+                Text(current == .perDart ? "Per dart" : "Total")
+                    .font(OcheFont.bodyBold(13))
+            }
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(Capsule().fill(mode.accentColor.opacity(0.14)))
+            .overlay(Capsule().strokeBorder(mode.accentColor.opacity(0.4), lineWidth: 1))
+            .foregroundStyle(mode.accentColor)
+        }
+        .buttonStyle(SquashButtonStyle())
+        .accessibilityLabel("Scoring input")
+        .accessibilityValue(current.title)
+        .accessibilityHint("Double tap to switch. Remembered for this player in every game")
     }
 
     private func scoreChoice(_ score: Int) -> some View {

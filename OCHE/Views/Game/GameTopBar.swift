@@ -10,8 +10,15 @@ struct GameTopBar: View {
     var onUndo: () -> Void
     var onSettings: () -> Void
     var onQuit: () -> Void
+    /// Modes with typed totals pass these, so the foldout can offer the
+    /// current player's scoring input. `nil` hides that section.
+    var inputMode: Binding<InputMode>? = nil
+    var inputPlayer: String = ""
+    var inputLocked: Bool = false
 
+    @EnvironmentObject private var settings: SettingsStore
     @State private var confirmQuit = false
+    @State private var showMenu = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -51,16 +58,97 @@ struct GameTopBar: View {
             .disabled(!canUndo)
             .accessibilityLabel("Undo last dart")
 
-            Button(action: onSettings) {
+            // Small foldout instead of a full sheet: quick switches here,
+            // everything else behind "All Settings".
+            Button {
+                withAnimation(Motion.settle) { showMenu.toggle() }
+            } label: {
                 Image(systemName: "gearshape.fill")
                     .font(.system(size: 16, weight: .bold))
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(Theme.surface))
-                    .overlay(Circle().strokeBorder(Theme.stroke, lineWidth: 1.5))
-                    .foregroundStyle(Theme.textSecondary)
+                    .background(Circle().fill(showMenu ? accent.opacity(0.18) : Theme.surface))
+                    .overlay(Circle().strokeBorder(showMenu ? accent : Theme.stroke, lineWidth: 1.5))
+                    .foregroundStyle(showMenu ? accent : Theme.textSecondary)
             }
-            .accessibilityLabel("Settings")
+            .accessibilityLabel("Settings and scoring input")
+            .accessibilityValue(showMenu ? "Expanded" : "Collapsed")
         }
+        .overlay(alignment: .topTrailing) {
+            if showMenu { menuPanel.offset(y: 54).transition(.scale(scale: 0.92, anchor: .topTrailing).combined(with: .opacity)) }
+        }
+        .zIndex(10)
         .buttonStyle(SquashButtonStyle())
+    }
+
+    // MARK: Foldout panel (game-styled, replaces the system menu)
+
+    private var menuPanel: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let inputMode {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("SCORING INPUT · \(inputPlayer.uppercased())")
+                        .font(OcheFont.label(11))
+                        .foregroundStyle(Theme.textTertiary)
+                    HStack(spacing: 6) {
+                        ForEach(InputMode.allCases, id: \.self) { choice in
+                            let on = inputMode.wrappedValue == choice
+                            Button { inputMode.wrappedValue = choice } label: {
+                                Text(choice.title)
+                                    .font(OcheFont.bodyBold(13))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                    .background(RoundedRectangle(cornerRadius: Corner.md).fill(on ? accent.opacity(0.2) : Theme.surfaceElevated))
+                                    .overlay(RoundedRectangle(cornerRadius: Corner.md).strokeBorder(on ? accent : Color.clear, lineWidth: 1.5))
+                                    .foregroundStyle(on ? Theme.textPrimary : Theme.textSecondary)
+                            }
+                            .disabled(inputLocked)
+                            .accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                    }
+                    .opacity(inputLocked ? 0.5 : 1)
+                    if inputLocked {
+                        Text("Finish this turn's darts to switch")
+                            .font(OcheFont.body(12))
+                            .foregroundStyle(Theme.textTertiary)
+                    }
+                }
+                Divider().overlay(Theme.stroke)
+            }
+
+            VStack(spacing: 2) {
+                panelToggle("Sound Effects", "speaker.wave.2.fill", $settings.soundEnabled)
+                panelToggle("Voice Caller", "mic.fill", $settings.callerEnabled)
+                panelToggle("Haptics", "iphone.radiowaves.left.and.right", $settings.hapticsEnabled)
+                panelToggle("Score Popups", "sparkles", $settings.popupsEnabled)
+            }
+
+            Divider().overlay(Theme.stroke)
+
+            Button {
+                withAnimation(Motion.settle) { showMenu = false }
+                onSettings()
+            } label: {
+                Label("All Settings", systemImage: "gearshape")
+                    .font(OcheFont.bodyBold(15))
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .foregroundStyle(Theme.textPrimary)
+            }
+        }
+        .padding(14)
+        .frame(width: 300)
+        .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: Corner.xl).strokeBorder(accent.opacity(0.35), lineWidth: 1))
+        .shadow(color: .black.opacity(0.5), radius: 24, y: 10)
+    }
+
+    private func panelToggle(_ title: String, _ icon: String, _ isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            Label(title, systemImage: icon)
+                .font(OcheFont.bodyBold(15))
+                .foregroundStyle(Theme.textPrimary)
+        }
+        .tint(accent)
+        .frame(minHeight: 44)
     }
 }

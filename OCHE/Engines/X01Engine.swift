@@ -56,6 +56,10 @@ final class X01Engine: GameEngineBase<X01State> {
 
     var currentPlayer: GamePlayer { current.players[current.currentPlayerIndex] }
 
+    /// While a typed-in visit is replayed dart by dart, this overrides which
+    /// darts count as checkout attempts (nil = work it out per dart).
+    private var attemptOverride: [Bool]? = nil
+
     func remaining(for playerIndex: Int) -> Int { current.scores[playerIndex] }
 
     /// Checkout suggestions for the active player's current remaining score —
@@ -86,7 +90,7 @@ final class X01Engine: GameEngineBase<X01State> {
                 turnIndex: state.turnsCompleted[playerIndex],
                 dart: dart,
                 isBust: isBust,
-                isCheckoutAttempt: CheckoutTable.isCheckoutPossible(remainingBefore),
+                isCheckoutAttempt: attemptOverride?[min(state.currentTurnDarts.count, 2)] ?? CheckoutTable.isCheckoutPossible(remainingBefore),
                 isCheckoutHit: !isBust && newRemaining == 0
             )
 
@@ -112,6 +116,72 @@ final class X01Engine: GameEngineBase<X01State> {
         }
 
         return outcome
+    }
+
+    /// What typing a visit total would do to the current player, so the UI
+    /// knows which follow-up question (if any) to ask.
+    enum VisitKind: Equatable {
+        case invalid
+        case finish          // total == remaining: ask how many darts it took
+        case bust            // overshoot, or leaves 1
+        case normal(askDoubles: Bool)
+    }
+
+    func visitKind(total: Int) -> VisitKind {
+        let remaining = current.scores[current.currentPlayerIndex]
+        guard VisitDecomposer.isPossible(total: total) else { return .invalid }
+        if total == remaining {
+            // Misses can stand in for unused darts, so three darts covers 1-3.
+            return VisitDecomposer.darts(total: total, count: 3, lastMustBeDouble: true) == nil ? .invalid : .finish
+        }
+        if total > remaining || remaining - total == 1 { return .bust }
+        return .normal(askDoubles: CheckoutTable.isCheckoutPossible(remaining))
+    }
+
+    /// Plays a typed-in visit total as darts. `dartsUsed` only matters for a
+    /// finish; `doubleDarts` is how many darts were thrown at a double when the
+    /// visit started in checkout range (nil = not asked).
+    @discardableResult
+    func throwVisit(total: Int, dartsUsed: Int = 3, doubleDarts: Int? = nil) -> X01ThrowOutcome {
+        let remaining = current.scores[current.currentPlayerIndex]
+        let kind = visitKind(total: total)
+        var sequence: [Dart]?
+
+        switch kind {
+        case .invalid:
+            return .normal
+        case .finish:
+            sequence = VisitDecomposer.darts(total: total, count: dartsUsed, lastMustBeDouble: true)
+                ?? VisitDecomposer.darts(total: total, count: 3, lastMustBeDouble: true)
+        case .bust:
+            // Needs an ordering that really busts, never an accidental checkout.
+            sequence = VisitDecomposer.darts(total: total, count: 3, accept: { darts in
+                var left = remaining
+                for d in darts {
+                    left -= d.points
+                    if left < 0 || left == 1 || (left == 0 && !d.isDouble) { return true }
+                    if left == 0 { return false }
+                }
+                return false
+            })
+        case .normal:
+            sequence = VisitDecomposer.darts(total: total, count: 3)
+        }
+        guard let darts = sequence else { return .normal }
+
+        if case .normal(let asked) = kind, asked, let k = doubleDarts {
+            attemptOverride = (0..<3).map { $0 >= 3 - k }
+        }
+        defer { attemptOverride = nil }
+
+        var last: X01ThrowOutcome = .normal
+        batch {
+            for dart in darts {
+                last = throwDart(dart)
+                if last != .normal { break }
+            }
+        }
+        return last
     }
 
     /// Ends the current player's turn, advancing to the next player.

@@ -13,8 +13,25 @@ struct Practice170GameView: View {
     @State private var flashColor: Color? = nil
     @State private var showSettings = false
     @State private var showGameOver = false
+    @State private var finishTotal: Int? = nil
 
     private let accent = GameMode.practice170.accentColor
+
+    /// Per-player override of the setup choice, changed from the switch above the pad.
+    @State private var inputOverrides: [Int: InputMode] = [:]
+
+    /// How the player whose turn it is enters scores right now.
+    private var currentInput: InputMode {
+        inputOverrides[engine.currentPlayerIndex] ?? config.inputMode(forPlayer: engine.currentPlayerIndex)
+    }
+
+    /// Binding for the foldout menu: changes only this match, for the player on turn.
+    private var inputBinding: Binding<InputMode> {
+        Binding(
+            get: { currentInput },
+            set: { inputOverrides[engine.currentPlayerIndex] = $0 }
+        )
+    }
 
     var body: some View {
         Group {
@@ -44,7 +61,10 @@ struct Practice170GameView: View {
                     canUndo: engine.canUndo,
                     onUndo: { engine.undo() },
                     onSettings: { showSettings = true },
-                    onQuit: { endSession() }
+                    onQuit: { endSession() },
+                    inputMode: inputBinding,
+                    inputPlayer: engine.currentPlayer.name,
+                    inputLocked: !engine.currentTurnDarts.isEmpty
                 )
 
                 VStack(spacing: 8) {
@@ -53,7 +73,7 @@ struct Practice170GameView: View {
                         .foregroundStyle(Theme.textSecondary)
 
                     Text("\(engine.sharedScore)")
-                        .font(OcheFont.scoreDisplay(72))
+                        .font(OcheFont.scoreDisplay(56))
                         .foregroundStyle(engine.sharedScore > 170 ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.scoreCardColor(forRemaining: engine.sharedScore)))
                         .contentTransition(.numericText())
                         .animation(.default, value: engine.sharedScore)
@@ -67,8 +87,13 @@ struct Practice170GameView: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(Spacing.xl)
+                .padding(Spacing.lg)
                 .cardStyle(cornerRadius: Corner.xl)
+
+                if currentInput == .perDart {
+                    Dartboard(hits: engine.currentTurnDarts)
+                        .frame(maxHeight: 150)
+                }
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
@@ -86,11 +111,16 @@ struct Practice170GameView: View {
                     .padding(.vertical, 4)
                 }
 
-                DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+                if currentInput == .visitTotal {
+                    Spacer(minLength: 0)
+                    ManualVisitPad(accent: accent, isValid: { VisitDecomposer.isPossible(total: $0) }, onSubmit: submitVisit)
+                } else {
+                    DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
 
-                Spacer(minLength: 0)
+                    Spacer(minLength: 0)
 
-                NumberPad(multiplier: $multiplier, accent: accent, stateFor: cellState, onThrow: handleThrow)
+                    NumberPad(multiplier: $multiplier, accent: accent, stateFor: cellState, onThrow: handleThrow)
+                }
             }
             .padding(16)
             .padding(.bottom, 8)
@@ -99,6 +129,49 @@ struct Practice170GameView: View {
         .screenFlash($flashColor, settings: settings)
         .navigationBarBackButtonHidden(true)
         .sheet(isPresented: $showSettings) { SettingsSheet() }
+        .overlay {
+            if let total = finishTotal {
+                VisitQuestionCard(
+                    title: "Checked out!",
+                    subtitle: "How many darts did you use to check out \(total)?",
+                    options: (1...3).filter { VisitDecomposer.darts(total: total, count: $0, lastMustBeDouble: true) != nil }
+                        .map { .init(value: $0, caption: $0 == 1 ? "dart" : "darts") },
+                    accent: accent,
+                    onPick: { n in finishTotal = nil; playVisit(total, dartsUsed: n) },
+                    onCancel: { finishTotal = nil }
+                )
+            }
+        }
+        .animation(Motion.settle, value: finishTotal)
+    }
+
+    // MARK: Visit-total entry
+
+    private func submitVisit(_ total: Int) {
+        if total == engine.sharedScore {
+            finishTotal = total
+        } else {
+            playVisit(total)
+        }
+    }
+
+    private func playVisit(_ total: Int, dartsUsed: Int = 3) {
+        switch engine.throwVisit(total: total, dartsUsed: dartsUsed) {
+        case .bust:
+            popup = .bust()
+            flashColor = Theme.bust
+            HapticManager.shared.bust()
+            SoundManager.shared.play(.bust)
+        case .checkout:
+            popup = .checkout()
+            flashColor = Theme.scoreCheckout
+            HapticManager.shared.checkout()
+            SoundManager.shared.play(.checkout)
+        case .turnComplete, .normal:
+            popup = .turnDone(next: engine.currentPlayer.name)
+            HapticManager.shared.turnAdvance()
+            SoundManager.shared.play(.turnAdvance)
+        }
     }
 
     private func cellState(_ dart: Dart) -> NumberPadCellState {

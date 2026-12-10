@@ -49,22 +49,36 @@ struct KillerGameView: View {
 
                 statusCard
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(engine.players.indices, id: \.self) { i in
-                            KillerCard(
-                                playerName: engine.players[i].name,
-                                number: engine.assignedNumber(for: i),
-                                marks: engine.marks(for: i),
-                                isLive: engine.isLive(i),
-                                lives: engine.lives(for: i),
-                                isActive: i == engine.currentPlayerIndex,
-                                accent: accent
-                            )
-                            .frame(width: 150)
-                        }
+                KillerBoard(
+                    owners: Dictionary(uniqueKeysWithValues: engine.players.indices.compactMap { i in
+                        engine.assignedNumber(for: i).map { ($0, KillerBoard.color(forPlayer: i)) }
+                    }),
+                    eliminated: Set(engine.players.indices.compactMap { i in
+                        engine.lives(for: i) == 0 ? engine.assignedNumber(for: i) : nil
+                    })
+                )
+                .frame(height: 200)
+
+                // Everyone is visible at once, no sideways scrolling: up to 4
+                // across, more players wrap onto a second row.
+                let compact = engine.players.count > 3
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: min(engine.players.count, 4)),
+                    spacing: 8
+                ) {
+                    ForEach(engine.players.indices, id: \.self) { i in
+                        KillerCard(
+                            playerName: engine.players[i].name,
+                            number: engine.assignedNumber(for: i),
+                            marks: engine.marks(for: i),
+                            isLive: engine.isLive(i),
+                            lives: engine.lives(for: i),
+                            isActive: i == engine.currentPlayerIndex,
+                            accent: accent,
+                            playerColor: KillerBoard.color(forPlayer: i),
+                            compact: compact
+                        )
                     }
-                    .padding(.vertical, 4)
                 }
 
                 DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
@@ -145,35 +159,29 @@ struct KillerGameView: View {
     /// unclaimed one.
     private var killerLivePad: some View {
         let p = engine.currentPlayerIndex
-        let targets = engine.players.indices
-            .filter { $0 != p && engine.lives(for: $0) > 0 }
-            .compactMap { engine.assignedNumber(for: $0) }
-            .sorted(by: >)
-
-        return VStack(spacing: 12) {
-            MultiplierSelector(multiplier: $multiplier)
-
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(targets, id: \.self) { n in
-                    let dart = Dart(value: n, multiplier: multiplier)
-                    NumberPadButton(dart: dart, state: cellState(dart), accent: accent) {
-                        handleThrow(dart)
+        // One button per rival still alive: tap who you hit. A hit takes one
+        // life, so there is no multiplier to pick.
+        let rivals = engine.players.indices.filter { $0 != p && engine.lives(for: $0) > 0 }
+        return VStack(spacing: 8) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                ForEach(rivals, id: \.self) { i in
+                    if let n = engine.assignedNumber(for: i) {
+                        HitMissButton(
+                            title: engine.players[i].name.uppercased(),
+                            subtitle: "HIT #\(n)",
+                            systemImage: "scope",
+                            tint: Theme.bust,
+                            height: 72
+                        ) {
+                            handleThrow(Dart(value: n, multiplier: .single))
+                        }
                     }
                 }
             }
 
-            Button {
+            HitMissButton(title: "MISS", tint: Theme.textSecondary, filled: false, height: 56) {
                 handleThrow(Dart.miss)
-            } label: {
-                Text("MISS")
-                    .font(OcheFont.button(22))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
-                    .background(RoundedRectangle(cornerRadius: Corner.lg).fill(Theme.surfaceElevated))
-                    .overlay(RoundedRectangle(cornerRadius: Corner.lg).strokeBorder(Theme.stroke, lineWidth: 1))
-                    .foregroundStyle(Theme.textSecondary)
             }
-            .buttonStyle(SquashButtonStyle())
         }
     }
 
@@ -301,6 +309,23 @@ struct KillerGameView: View {
     }
 }
 
+/// The real dartboard with each claimed number lit in its owner's colour;
+/// an eliminated owner's wedge greys out.
+struct KillerBoard: View {
+    var owners: [Int: Color]
+    var eliminated: Set<Int>
+
+    private static let palette: [Color] = [Theme.cyan, Theme.violet, Theme.green, Theme.amber, Theme.modeKiller, Theme.modePractice170, Theme.modeCricket, Theme.bust]
+
+    static func color(forPlayer i: Int) -> Color { palette[i % palette.count] }
+
+    var body: some View {
+        Dartboard(segmentOwners: owners, deadSegments: eliminated)
+            .accessibilityLabel("Killer board")
+            .accessibilityValue(owners.isEmpty ? "No numbers claimed yet" : "\(owners.count) numbers claimed")
+    }
+}
+
 /// Per-player Killer card: claimed number, live/marks status, lives remaining.
 struct KillerCard: View {
     var playerName: String
@@ -310,6 +335,8 @@ struct KillerCard: View {
     var lives: Int
     var isActive: Bool
     var accent: Color
+    var playerColor: Color = .white
+    var compact: Bool = false
 
     private var isEliminated: Bool { lives == 0 }
 
@@ -317,12 +344,13 @@ struct KillerCard: View {
         VStack(spacing: 6) {
             HStack {
                 Circle()
-                    .fill(isActive ? accent : Theme.textTertiary)
-                    .frame(width: 8, height: 8)
+                    .fill(playerColor)
+                    .frame(width: 10, height: 10)
                 Text(playerName.uppercased())
-                    .font(OcheFont.label(13))
+                    .font(OcheFont.label(compact ? 12 : 13))
                     .foregroundStyle(isActive ? Theme.textPrimary : Theme.textSecondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .strikethrough(isEliminated)
                 Spacer()
                 Image(systemName: isLive ? "skull.fill" : "heart.fill")
@@ -330,7 +358,7 @@ struct KillerCard: View {
             }
 
             Text(number.map { "\($0)" } ?? "—")
-                .font(OcheFont.scoreDisplay(isActive ? 44 : 32))
+                .font(OcheFont.scoreDisplay(compact ? (isActive ? 34 : 28) : (isActive ? 44 : 32)))
                 .foregroundStyle(Theme.textPrimary)
 
             if !isLive {
@@ -350,7 +378,7 @@ struct KillerCard: View {
             HStack(spacing: 4) {
                 ForEach(0..<max(lives, 0), id: \.self) { _ in
                     Image(systemName: "heart.fill")
-                        .font(.system(size: 11))
+                        .font(.caption2)
                         .foregroundStyle(Theme.bust)
                 }
                 if lives == 0 {
@@ -360,7 +388,7 @@ struct KillerCard: View {
                 }
             }
         }
-        .padding(Spacing.md)
+        .padding(compact ? Spacing.sm : Spacing.md)
         .frame(maxWidth: .infinity)
         .opacity(isEliminated ? 0.4 : 1.0)
         .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.surface))

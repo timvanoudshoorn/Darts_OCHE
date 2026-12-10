@@ -17,6 +17,11 @@ struct Dartboard: View {
     /// with a gold ring. `25` represents Bull.
     var targetSegment: Int? = nil
 
+    /// Killer: segments claimed by a player, tinted in that player's colour.
+    var segmentOwners: [Int: Color] = [:]
+    /// Killer: claimed segments whose owner is out (drawn grey).
+    var deadSegments: Set<Int> = []
+
     /// Standard board order, clockwise starting from the top (12 o'clock).
     static let segmentOrder = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5]
 
@@ -43,15 +48,24 @@ struct Dartboard: View {
                 Canvas { context, _ in
                     drawBoard(context: context, center: center, r: r)
                     drawAroundClockOverlays(context: context, center: center, r: r)
+                    drawOwnerOverlays(context: context, center: center, r: r)
                 }
 
                 ForEach(Array(Self.segmentOrder.enumerated()), id: \.offset) { index, value in
                     // Fixed-size (not Dynamic Type): these are board geometry.
-                    Text("\(value)")
-                        .font(.system(size: max(9, r * 0.115), weight: .bold, design: .default))
-                        .foregroundStyle(Color.white)
-                        .position(point(center: center, radius: r * numberRadius, angle: angle(for: index, offsetDeg: 0)))
-                        .accessibilityHidden(true)
+                    let owner = segmentOwners[value]
+                    ZStack {
+                        if let owner {
+                            Circle()
+                                .fill(deadSegments.contains(value) ? Theme.textTertiary : owner)
+                                .frame(width: r * 0.19, height: r * 0.19)
+                        }
+                        Text("\(value)")
+                            .font(.system(size: max(9, r * 0.115), weight: .bold, design: .default))
+                            .foregroundStyle(owner == nil ? Color.white : Theme.background)
+                    }
+                    .position(point(center: center, radius: r * numberRadius, angle: angle(for: index, offsetDeg: 0)))
+                    .accessibilityHidden(true)
                 }
 
                 if let flashDart {
@@ -128,6 +142,19 @@ struct Dartboard: View {
 
         if completedSegments.contains(25) {
             context.fill(Path(ellipseIn: rect(center: center, radius: r * bullOuter)), with: .color(Theme.green.opacity(0.35)))
+        }
+    }
+
+    /// Killer: a claimed number lights its whole wedge in the owner's colour.
+    private func drawOwnerOverlays(context: GraphicsContext, center: CGPoint, r: CGFloat) {
+        for (value, color) in segmentOwners {
+            guard let index = Self.segmentOrder.firstIndex(of: value) else { continue }
+            let dead = deadSegments.contains(value)
+            context.fill(
+                wedge(center: center, innerR: r * bullOuter, outerR: r * doubleOuter,
+                      start: angle(for: index, offsetDeg: -9), end: angle(for: index, offsetDeg: 9)),
+                with: .color((dead ? Theme.textTertiary : color).opacity(dead ? 0.55 : 0.62))
+            )
         }
     }
 

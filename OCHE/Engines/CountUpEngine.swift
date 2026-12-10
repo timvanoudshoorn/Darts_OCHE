@@ -42,6 +42,17 @@ final class CountUpEngine: GameEngineBase<CountUpState> {
     var isGameOver: Bool { current.isGameOver }
     var dartLog: [DartLogEntry] { current.dartLog }
 
+    /// Plays a typed-in visit total as three darts. Returns true if it ended the game.
+    @discardableResult
+    func throwVisit(total: Int) -> Bool {
+        guard let darts = VisitDecomposer.darts(total: total, count: 3) else { return false }
+        var ended = false
+        batch {
+            for dart in darts { ended = throwDart(dart) || ended }
+        }
+        return ended
+    }
+
     @discardableResult
     func throwDart(_ dart: Dart) -> Bool {
         guard !isGameOver else { return false }

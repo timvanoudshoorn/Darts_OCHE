@@ -12,6 +12,8 @@ struct ScoreCard: View {
     var isActive: Bool
     var accent: Color
     var subtitle: String? = nil
+    /// Smaller layout when 3+ players share one row.
+    var compact: Bool = false
 
     @State private var bustShake: CGFloat = 0
     @State private var slamScale: CGFloat = 1.0
@@ -30,17 +32,21 @@ struct ScoreCard: View {
                     Text(playerName.uppercased())
                         .font(OcheFont.label(12))
                         .foregroundStyle(isActive ? Theme.textPrimary : Theme.textSecondary)
-                    Spacer()
-                    if isCheckoutRange {
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Spacer(minLength: 0)
+                    if isCheckoutRange && !compact {
                         Text("CHECKOUT")
-                            .font(OcheFont.label(10))
+                            .font(OcheFont.label(11))
                             .foregroundStyle(Theme.scoreCheckout)
                     }
                 }
 
                 Text("\(remaining)")
-                    .font(OcheFont.scoreDisplay(isActive ? 64 : 44))
+                    .font(OcheFont.scoreDisplay(compact ? (isActive ? 34 : 30) : (isActive ? 56 : 44)))
                     .foregroundStyle(scoreColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
                     .contentTransition(.numericText())
                     .scaleEffect(slamScale)
                     .offset(x: bustShake)
@@ -52,14 +58,20 @@ struct ScoreCard: View {
                         .foregroundStyle(Theme.textSecondary)
                 }
             }
-            .padding(Spacing.lg)
+            .padding(compact ? 8 : Spacing.lg)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(isActive ? Theme.surfaceElevated : Theme.surface)
+        .background(
+            LinearGradient(
+                colors: isActive ? [accent.opacity(0.16), Theme.surfaceElevated] : [Theme.surfaceElevated.opacity(0.6), Theme.surface],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+        )
         .overlay(
             RoundedRectangle(cornerRadius: Corner.md)
-                .strokeBorder(Theme.stroke, lineWidth: 1)
+                .strokeBorder(isActive ? accent.opacity(0.45) : Theme.stroke, lineWidth: 1)
         )
+        .shadow(color: isActive ? accent.opacity(0.22) : .clear, radius: 10, y: 3)
         .clipShape(RoundedRectangle(cornerRadius: Corner.md))
         .onChange(of: remaining) { _ in
             withAnimation(Motion.impact) {
@@ -70,7 +82,7 @@ struct ScoreCard: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(playerName), \(remaining) remaining\(isActive ? ", current turn" : "")")
+        .accessibilityLabel("\(playerName), \(remaining) remaining\(isActive ? ", current turn" : "")\(subtitle.map { ", " + $0 } ?? "")")
     }
 
     /// Triggers the red "shake" animation used for busts.
@@ -96,12 +108,12 @@ struct DartsThisTurnView: View {
                         .fill(Theme.surface)
                         .overlay(
                             RoundedRectangle(cornerRadius: Corner.sm)
-                                .strokeBorder(dart != nil ? (dart?.multiplier.color ?? accent) : Theme.stroke, lineWidth: 1.5)
+                                .strokeBorder(dart != nil ? (dart?.isMiss == true ? Theme.stroke : (dart?.multiplier.color ?? Theme.textSecondary)) : Theme.stroke, lineWidth: 1.5)
                         )
                     if let dart {
                         Text(dart.label)
                             .font(OcheFont.button(16))
-                            .foregroundStyle(dart.multiplier.color)
+                            .foregroundStyle(dart.isMiss ? Theme.textTertiary : dart.multiplier.color)
                     }
                 }
                 .frame(width: 56, height: 36)

@@ -154,7 +154,7 @@ struct NumberPadButton: View {
                             .foregroundStyle(Color.black.opacity(0.65))
                     } else if state == .near {
                         Image(systemName: "arrow.right")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.caption2.weight(.bold))
                             .foregroundStyle(Theme.near)
                     }
                 }

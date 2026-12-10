@@ -14,6 +14,22 @@ struct HalveItGameView: View {
 
     private let accent = GameMode.halveIt.accentColor
 
+    /// Per-player override of the setup choice, changed from the switch above the pad.
+    @State private var inputOverrides: [Int: InputMode] = [:]
+
+    /// How the player whose turn it is enters scores right now.
+    private var currentInput: InputMode {
+        inputOverrides[engine.currentPlayerIndex] ?? config.inputMode(forPlayer: engine.currentPlayerIndex)
+    }
+
+    /// Binding for the foldout menu: changes only this match, for the player on turn.
+    private var inputBinding: Binding<InputMode> {
+        Binding(
+            get: { currentInput },
+            set: { inputOverrides[engine.currentPlayerIndex] = $0 }
+        )
+    }
+
     var body: some View {
         Group {
             if showGameOver {
@@ -42,7 +58,10 @@ struct HalveItGameView: View {
                     canUndo: engine.canUndo,
                     onUndo: { engine.undo() },
                     onSettings: { showSettings = true },
-                    onQuit: { dismiss() }
+                    onQuit: { dismiss() },
+                    inputMode: inputBinding,
+                    inputPlayer: engine.currentPlayer.name,
+                    inputLocked: !engine.currentTurnDarts.isEmpty
                 )
 
                 VStack(spacing: 4) {
@@ -51,7 +70,7 @@ struct HalveItGameView: View {
                         .foregroundStyle(Theme.textSecondary)
 
                     Text(engine.currentTarget.label.uppercased())
-                        .font(OcheFont.scoreDisplay(64))
+                        .font(OcheFont.scoreDisplay(44))
                         .foregroundStyle(Theme.modeHalveIt)
                         .minimumScaleFactor(0.5)
                         .lineLimit(1)
@@ -67,6 +86,11 @@ struct HalveItGameView: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
+
+                // The board shows where to aim: the target wedge is ringed
+                // and this turn's darts land on it.
+                Dartboard(hits: engine.currentTurnDarts, targetSegment: targetNumber)
+                    .frame(maxHeight: currentInput == .visitTotal ? 130 : 190)
 
                 if engine.players.count > 1 {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -85,11 +109,22 @@ struct HalveItGameView: View {
                     }
                 }
 
-                DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+                if currentInput == .visitTotal {
+                    Spacer(minLength: 0)
+                    ManualVisitPad(
+                        accent: accent,
+                        title: "Round score",
+                        isValid: { engine.canScore($0) },
+                        quickTotals: [0, 20, 40, 60, 80, 100, 120, 180],
+                        onSubmit: submitVisit
+                    )
+                } else {
+                    DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
 
-                Spacer(minLength: 0)
+                    Spacer(minLength: 0)
 
-                targetPad
+                    targetPad
+                }
             }
             .padding(16)
             .padding(.bottom, 8)
@@ -98,6 +133,12 @@ struct HalveItGameView: View {
         .screenFlash($flashColor, settings: settings)
         .navigationBarBackButtonHidden(true)
         .sheet(isPresented: $showSettings) { SettingsSheet() }
+    }
+
+    /// The board number to ring, when the round's target is a specific number.
+    private var targetNumber: Int? {
+        if case .number(let n) = engine.currentTarget { return n }
+        return nil
     }
 
     /// Whether any dart thrown so far this turn matches the current target.
@@ -207,9 +248,16 @@ struct HalveItGameView: View {
 
     private func handleThrow(_ dart: Dart) {
         let scores = cellState(dart) == .target
+        apply(engine.throwDart(dart), dart: dart, scores: scores)
+    }
 
-        let outcome = engine.throwDart(dart)
+    /// Visit-total entry: how much did the three darts score on this round's
+    /// target? Zero means nothing hit, so the total halves.
+    private func submitVisit(_ total: Int) {
+        apply(engine.throwVisit(total: total), dart: nil, scores: false)
+    }
 
+    private func apply(_ outcome: HalveItOutcome, dart: Dart?, scores: Bool) {
         switch outcome {
         case .gameOver:
             let winnerName = engine.winnerIndex.map { engine.players[$0].name } ?? ""
@@ -233,7 +281,7 @@ struct HalveItGameView: View {
             SoundManager.shared.play(.bust)
 
         case .normal:
-            if scores {
+            if scores, let dart {
                 popup = .dartHit(dart, accent: accent)
                 HapticManager.shared.bigHit()
                 SoundManager.shared.play(dart.multiplier == .triple ? .tripleHit : .doubleHit)

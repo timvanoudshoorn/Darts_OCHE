@@ -15,6 +15,22 @@ struct CountUpGameView: View {
 
     private let accent = GameMode.countUp.accentColor
 
+    /// Per-player override of the setup choice, changed from the switch above the pad.
+    @State private var inputOverrides: [Int: InputMode] = [:]
+
+    /// How the player whose turn it is enters scores right now.
+    private var currentInput: InputMode {
+        inputOverrides[engine.currentPlayerIndex] ?? config.inputMode(forPlayer: engine.currentPlayerIndex)
+    }
+
+    /// Binding for the foldout menu: changes only this match, for the player on turn.
+    private var inputBinding: Binding<InputMode> {
+        Binding(
+            get: { currentInput },
+            set: { inputOverrides[engine.currentPlayerIndex] = $0 }
+        )
+    }
+
     var body: some View {
         Group {
             if showGameOver {
@@ -43,7 +59,10 @@ struct CountUpGameView: View {
                     canUndo: engine.canUndo,
                     onUndo: { engine.undo() },
                     onSettings: { showSettings = true },
-                    onQuit: { dismiss() }
+                    onQuit: { dismiss() },
+                    inputMode: inputBinding,
+                    inputPlayer: engine.currentPlayer.name,
+                    inputLocked: !engine.currentTurnDarts.isEmpty
                 )
 
                 VStack(spacing: 4) {
@@ -52,12 +71,17 @@ struct CountUpGameView: View {
                         .foregroundStyle(Theme.textSecondary)
 
                     Text("\(engine.scores[engine.currentPlayerIndex])")
-                        .font(OcheFont.scoreDisplay(84))
+                        .font(OcheFont.scoreDisplay(60))
                         .foregroundStyle(Theme.accentGradient)
                         .contentTransition(.numericText())
                         .animation(.default, value: engine.scores[engine.currentPlayerIndex])
                 }
                 .frame(maxWidth: .infinity)
+
+                if currentInput == .perDart {
+                    Dartboard(hits: engine.currentTurnDarts)
+                        .frame(maxHeight: 190)
+                }
 
                 if engine.players.count > 1 {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -76,11 +100,16 @@ struct CountUpGameView: View {
                     }
                 }
 
-                DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+                if currentInput == .visitTotal {
+                    Spacer(minLength: 0)
+                    ManualVisitPad(accent: accent, isValid: { VisitDecomposer.isPossible(total: $0) }, onSubmit: submitVisit)
+                } else {
+                    DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
 
-                Spacer(minLength: 0)
+                    Spacer(minLength: 0)
 
-                NumberPad(multiplier: $multiplier, accent: accent, stateFor: { _ in .normal }, onThrow: handleThrow)
+                    NumberPad(multiplier: $multiplier, accent: accent, stateFor: { _ in .normal }, onThrow: handleThrow)
+                }
             }
             .padding(16)
             .padding(.bottom, 8)
@@ -89,6 +118,26 @@ struct CountUpGameView: View {
         .screenFlash($flashColor, settings: settings)
         .navigationBarBackButtonHidden(true)
         .sheet(isPresented: $showSettings) { SettingsSheet() }
+    }
+
+    private func submitVisit(_ total: Int) {
+        let previousPlayerIndex = engine.currentPlayerIndex
+        let gameEnded = engine.throwVisit(total: total)
+        if gameEnded {
+            let winnerName = engine.winnerIndex.map { engine.players[$0].name }
+            popup = .gameOver(winner: winnerName ?? "")
+            flashColor = Theme.scoreCheckout
+            HapticManager.shared.checkout()
+            SoundManager.shared.play(.checkout)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { showGameOver = true }
+            return
+        }
+        SpeechCaller.shared.callVisit(total)
+        if engine.currentPlayerIndex != previousPlayerIndex {
+            popup = .turnDone(next: engine.currentPlayer.name)
+            HapticManager.shared.turnAdvance()
+            SoundManager.shared.play(.turnAdvance)
+        }
     }
 
     private func handleThrow(_ dart: Dart) {

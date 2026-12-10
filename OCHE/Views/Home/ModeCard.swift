@@ -43,7 +43,6 @@ struct ModeCard: View {
         }
         .padding(Spacing.md)
         .cardStyle(cornerRadius: Corner.md)
-        .clipShape(RoundedRectangle(cornerRadius: Corner.md))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(mode.title). \(mode.subtitle)")
     }

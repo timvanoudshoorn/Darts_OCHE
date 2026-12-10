@@ -24,77 +24,60 @@ struct GameOverView: View {
     @EnvironmentObject private var router: AppRouter
     @State private var saved = false
     @State private var revealed = false
+    /// Which player's stats the tabs currently show (defaults to the winner).
+    @State private var selected: Int? = nil
 
     private var stats: [MatchStatistics] {
         players.indices.map { MatchStatistics.compute(from: dartLog, playerIndex: $0) }
+    }
+
+    private var rankedIndices: [Int] {
+        players.indices.sorted { a, b in
+            if a == winnerIndex { return true }
+            if b == winnerIndex { return false }
+            return stats[a].threeDartAverage > stats[b].threeDartAverage
+        }
     }
 
     var body: some View {
         ZStack {
             AmbientBackground()
 
-            ScrollView {
-                VStack(spacing: 20) {
-                    VStack(spacing: 8) {
-                        Image(systemName: "trophy.fill")
-                            .font(.system(size: 52))
-                            .foregroundStyle(Theme.accentGradient)
-                            .shadow(color: Theme.cyan.opacity(0.4), radius: 16)
-                            .scaleEffect(revealed ? 1 : 0.4)
-                            .rotationEffect(.degrees(revealed ? 0 : -18))
-                        Text(winnerIndex == nil ? "Session Complete" : "Winner")
-                            .font(OcheFont.label(14))
-                            .foregroundStyle(Theme.textSecondary)
-                            .tracking(2)
-                        if let winnerIndex {
-                            Text(players[winnerIndex].name.uppercased())
-                                .font(OcheFont.scoreDisplay(52))
-                                .foregroundStyle(Theme.accentGradient)
-                                .scaleEffect(revealed ? 1 : 0.7)
-                                .opacity(revealed ? 1 : 0)
-                            if let winnerNote {
-                                Text(winnerNote)
-                                    .font(OcheFont.body(14))
-                                    .foregroundStyle(Theme.textSecondary)
-                            }
-                        } else {
-                            Text("No Result")
-                                .font(OcheFont.scoreDisplay(40))
-                                .foregroundStyle(Theme.textPrimary)
-                        }
-                    }
-                    .padding(.top, 24)
+            // One screen, no scrolling: winner on top, one tab per player for
+            // the stats, actions pinned at the bottom.
+            VStack(spacing: 16) {
+                header
 
-                    VStack(spacing: 12) {
-                        ForEach(players.indices, id: \.self) { i in
-                            playerStatsCard(i)
-                        }
-                    }
-
-                    VStack(spacing: 12) {
-                        Button(action: { (onPlayAgain ?? defaultPlayAgain)() }) {
-                            Text("PLAY AGAIN")
-                                .font(OcheFont.heading(20))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, Spacing.lg)
-                                .background(RoundedRectangle(cornerRadius: Corner.xl).fill(mode.accentColor))
-                                .foregroundStyle(Color.black)
-                        }
-                        Button(action: { (onHome ?? defaultHome)() }) {
-                            Text("HOME")
-                                .font(OcheFont.heading(18))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, Spacing.md)
-                                .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.surface))
-                                .overlay(RoundedRectangle(cornerRadius: Corner.xl).strokeBorder(Theme.stroke, lineWidth: 1))
-                                .foregroundStyle(Theme.textPrimary)
-                        }
-                    }
-                    .buttonStyle(SquashButtonStyle())
-                    .padding(.bottom, Spacing.xxxl)
+                if players.count > 1 {
+                    playerTabs
                 }
-                .padding(Spacing.xl)
+
+                playerStatsCard(selected ?? rankedIndices.first ?? 0)
+
+                Spacer(minLength: 0)
+
+                VStack(spacing: 10) {
+                    Button(action: { (onPlayAgain ?? defaultPlayAgain)() }) {
+                        Text("PLAY AGAIN")
+                            .font(OcheFont.heading(20))
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .background(RoundedRectangle(cornerRadius: Corner.xl).fill(mode.accentColor))
+                            .foregroundStyle(Color.black)
+                    }
+                    Button(action: { (onHome ?? defaultHome)() }) {
+                        Text("HOME")
+                            .font(OcheFont.heading(18))
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.surface))
+                            .overlay(RoundedRectangle(cornerRadius: Corner.xl).strokeBorder(Theme.stroke, lineWidth: 1))
+                            .foregroundStyle(Theme.textPrimary)
+                    }
+                }
+                .buttonStyle(SquashButtonStyle())
             }
+            .padding(.horizontal, Spacing.xl)
+            .padding(.top, 12)
+            .padding(.bottom, Spacing.lg)
 
             if winnerIndex != nil {
                 ConfettiBurst()
@@ -106,6 +89,77 @@ struct GameOverView: View {
             saveResult()
             withAnimation(Motion.bounce) {
                 revealed = true
+            }
+        }
+    }
+
+    /// Compact header: medal on the left, winner on the right.
+    private var header: some View {
+        HStack(spacing: 16) {
+            ZStack {
+                ForEach([1.0, 0.78, 0.56], id: \.self) { f in
+                    Circle()
+                        .strokeBorder(Theme.cyan.opacity(0.10 + (1 - f) * 0.35), lineWidth: 1.5)
+                        .frame(width: 88 * f, height: 88 * f)
+                }
+                Image(systemName: "trophy.fill")
+                    .font(.system(size: 32))
+                    .foregroundStyle(Theme.accentGradient)
+            }
+            .frame(width: 88, height: 88)
+            .scaleEffect(revealed ? 1 : 0.4)
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 0) {
+                Text(winnerIndex == nil ? "SESSION COMPLETE" : "WINNER")
+                    .font(OcheFont.label(13))
+                    .foregroundStyle(Theme.textSecondary)
+                    .tracking(2)
+                if let winnerIndex {
+                    Text(players[winnerIndex].name.uppercased())
+                        .font(OcheFont.scoreDisplay(44))
+                        .foregroundStyle(Theme.accentGradient)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .opacity(revealed ? 1 : 0)
+                        .accessibilityLabel("Winner: \(players[winnerIndex].name)")
+                    if let winnerNote {
+                        Text(winnerNote)
+                            .font(OcheFont.body(13))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                } else {
+                    Text("NO RESULT")
+                        .font(OcheFont.scoreDisplay(36))
+                        .foregroundStyle(Theme.textPrimary)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// One tab per player, winner first.
+    private var playerTabs: some View {
+        HStack(spacing: 8) {
+            ForEach(rankedIndices, id: \.self) { i in
+                let on = i == (selected ?? rankedIndices.first)
+                Button { selected = i } label: {
+                    HStack(spacing: 4) {
+                        if i == winnerIndex {
+                            Image(systemName: "crown.fill").font(.system(size: 11))
+                        }
+                        Text(players[i].name.uppercased())
+                            .font(OcheFont.bodyBold(13))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Capsule().fill(on ? mode.accentColor.opacity(0.18) : Theme.surface))
+                    .overlay(Capsule().strokeBorder(on ? mode.accentColor : Theme.stroke, lineWidth: on ? 1.5 : 1))
+                    .foregroundStyle(on ? Theme.textPrimary : Theme.textSecondary)
+                }
+                .buttonStyle(SquashButtonStyle())
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
     }
@@ -129,7 +183,8 @@ struct GameOverView: View {
                     .foregroundStyle(isWinner ? mode.accentColor : Theme.textPrimary)
                 if isWinner {
                     Image(systemName: "crown.fill")
-                        .foregroundStyle(Theme.scoreCheckout)
+                        .foregroundStyle(Theme.amber)
+                        .accessibilityLabel("Winner")
                 }
                 Spacer()
                 if let extra = extraInfo(i) {
@@ -151,16 +206,31 @@ struct GameOverView: View {
                 statBlock("BEST LEG", s.bestLegDarts.map { "\($0) darts" } ?? "—")
             }
 
-            HStack(spacing: 16) {
-                Label("\(s.oneHundredPlus) × 100+", systemImage: "100.circle")
-                Label("\(s.oneFortyPlus) × 140+", systemImage: "flame")
-                Label("\(s.oneEightys) × 180", systemImage: "star.fill")
+            HStack(spacing: 8) {
+                scoreChip("100+", s.oneHundredPlus)
+                scoreChip("140+", s.oneFortyPlus)
+                scoreChip("180", s.oneEightys)
             }
-            .font(OcheFont.body(12))
-            .foregroundStyle(Theme.textSecondary)
         }
         .padding(Spacing.lg)
         .cardStyle(cornerRadius: Corner.xl, isHighlighted: isWinner, highlightColor: mode.accentColor)
+    }
+
+    /// Neutral capsule: the number is white, the label quiet. Colour is kept
+    /// for multipliers and state, not for decoration.
+    private func scoreChip(_ title: String, _ count: Int) -> some View {
+        HStack(spacing: 6) {
+            Text("\(count)")
+                .font(OcheFont.heading(18))
+                .foregroundStyle(Theme.textPrimary)
+            Text("× \(title)")
+                .font(OcheFont.bodyBold(13))
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .background(Capsule().fill(Theme.surfaceElevated))
+        .accessibilityElement(children: .combine)
     }
 
     private func statBlock(_ label: String, _ value: String) -> some View {
@@ -169,8 +239,10 @@ struct GameOverView: View {
                 .font(OcheFont.heading(20))
                 .foregroundStyle(Theme.textPrimary)
             Text(label)
-                .font(OcheFont.label(10))
+                .font(OcheFont.label(11))
                 .foregroundStyle(Theme.textTertiary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
     }

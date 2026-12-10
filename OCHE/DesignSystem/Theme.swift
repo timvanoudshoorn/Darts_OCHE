@@ -58,7 +58,7 @@ enum Theme {
 
     static let single = Color.white
     static let double = green
-    static let triple = violet
+    static let triple = Color(hex: 0xF05A4F)   // red, 5.2:1 on surface; double = green, single = white
 
     // MARK: Score card thresholds
 
@@ -75,7 +75,7 @@ enum Theme {
     static let modeCountUp = amber
     static let modeKiller = Color(hex: 0xEA6BC4)  // pink: was a near-twin of `bust` red
     static let modeHalveIt = violet
-    static let modePractice170 = Color(hex: 0xFB923C)
+    static let modePractice170 = Color(hex: 0x4DA3FF)  // sky blue: the old orange was too close to the brand colour
 
     // MARK: Semantic helpers
 
@@ -135,6 +135,31 @@ struct AmbientBackground: View {
                 center: .bottomTrailing, startRadius: 10, endRadius: 460
             )
             .ignoresSafeArea()
+
+            // Faint board rings (bull, treble, double) bleeding off the top
+            // corner: the one texture that comes from the product itself.
+            BoardRings()
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// Concentric ring outlines matching the dartboard's proportions.
+private struct BoardRings: View {
+    var body: some View {
+        GeometryReader { geo in
+            Canvas { context, size in
+                let center = CGPoint(x: size.width * 0.92, y: size.height * 0.04)
+                let r = size.width * 0.95
+                for frac in [0.085, 0.42, 0.47, 0.68, 0.73, 0.975] as [CGFloat] {
+                    let rect = CGRect(x: center.x - r * frac, y: center.y - r * frac,
+                                      width: r * frac * 2, height: r * frac * 2)
+                    context.stroke(Path(ellipseIn: rect), with: .color(.white.opacity(0.045)), lineWidth: 1)
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
     }
 }

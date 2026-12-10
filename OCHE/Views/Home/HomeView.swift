@@ -30,20 +30,23 @@ struct HomeView: View {
                         .padding(.bottom, 36)
 
                     VStack(spacing: 12) {
+                        // One clear primary action, two quieter secondary tiles.
                         NavigationLink(value: Route.modeSelect) {
                             MenuButton(title: "Play", icon: "play.fill", style: .primary)
                         }
                         .buttonStyle(SquashButtonStyle())
 
-                        Button { showStats = true } label: {
-                            MenuButton(title: "Stats", icon: "chart.bar.xaxis", style: .secondary)
-                        }
-                        .buttonStyle(SquashButtonStyle())
+                        HStack(spacing: 12) {
+                            Button { showStats = true } label: {
+                                MenuTile(title: "Stats", icon: "chart.bar.xaxis")
+                            }
+                            .buttonStyle(SquashButtonStyle())
 
-                        Button { showSettings = true } label: {
-                            MenuButton(title: "Settings", icon: "gearshape.fill", style: .secondary)
+                            Button { showSettings = true } label: {
+                                MenuTile(title: "Settings", icon: "gearshape.fill")
+                            }
+                            .buttonStyle(SquashButtonStyle())
                         }
-                        .buttonStyle(SquashButtonStyle())
                     }
                     .padding(.horizontal, 24)
                     .opacity(appeared ? 1 : 0)
@@ -92,12 +95,12 @@ struct HomeView: View {
         VStack(spacing: 18) {
             ZStack {
                 Circle()
-                    .fill(Theme.cyan.opacity(0.18))
-                    .frame(width: 200, height: 200)
-                    .blur(radius: 36)
+                    .fill(Theme.cyan.opacity(0.22))
+                    .frame(width: 250, height: 250)
+                    .blur(radius: 44)
                 Dartboard()
-                    .frame(width: 200, height: 200)
-                    .shadow(color: .black.opacity(0.55), radius: 14, y: 6)
+                    .frame(width: 250, height: 250)
+                    .shadow(color: .black.opacity(0.6), radius: 18, y: 8)
             }
             .accessibilityHidden(true)
 
@@ -112,6 +115,30 @@ struct HomeView: View {
                     .foregroundStyle(Theme.textSecondary)
             }
         }
+    }
+}
+
+/// Compact secondary tile (icon over title) for Stats and Settings.
+private struct MenuTile: View {
+    let title: String
+    let icon: String
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(Theme.textSecondary)
+            Text(title.uppercased())
+                .font(OcheFont.heading(15))
+                .foregroundStyle(Theme.textPrimary)
+        }
+        .frame(maxWidth: .infinity, minHeight: 72)
+        .background(
+            RoundedRectangle(cornerRadius: Corner.lg)
+                .fill(LinearGradient(colors: [Theme.surfaceElevated, Theme.surface], startPoint: .top, endPoint: .bottom))
+        )
+        .overlay(RoundedRectangle(cornerRadius: Corner.lg).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.35), radius: 8, y: 5)
     }
 }
 

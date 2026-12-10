@@ -109,6 +109,42 @@ final class Practice170Engine: GameEngineBase<Practice170State> {
         return outcome
     }
 
+    /// Plays a typed-in visit total. A finish needs `dartsUsed`; the darts left
+    /// in the turn after a finish are recorded as misses.
+    @discardableResult
+    func throwVisit(total: Int, dartsUsed: Int = 3) -> Practice170Outcome {
+        let before = current.sharedScore
+        guard VisitDecomposer.isPossible(total: total) else { return .normal }
+        var darts: [Dart]?
+        if total == before, let finish = VisitDecomposer.darts(total: total, count: dartsUsed, lastMustBeDouble: true) {
+            darts = finish.count < 3 ? finish + Array(repeating: Dart.miss, count: 3 - finish.count) : finish
+        } else if total >= before || before - total == 1 {
+            darts = VisitDecomposer.darts(total: total, count: 3, accept: { seq in
+                var left = before
+                for d in seq {
+                    left -= d.points
+                    if left < 0 || left == 1 || (left == 0 && !d.isDouble) { return true }
+                    if left == 0 { return false }
+                }
+                return false
+            })
+        } else {
+            darts = VisitDecomposer.darts(total: total, count: 3)
+        }
+        guard let sequence = darts else { return .normal }
+        var last: Practice170Outcome = .normal
+        batch {
+            for dart in sequence {
+                let o = throwDart(dart)
+                if o != .normal { last = o }
+                if o == .bust { break }
+            }
+            // A bust does not end the turn here, so fill it with misses.
+            while !current.currentTurnDarts.isEmpty { throwDart(Dart.miss) }
+        }
+        return last
+    }
+
     /// Manually ends the practice session (e.g. user taps "Finish").
     func endSession() {
         mutate { state in
