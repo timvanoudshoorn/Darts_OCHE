@@ -14,6 +14,10 @@ struct ThrowForBullView: View {
     @State private var tapFraction: CGPoint? = nil
     @State private var pendingDistance: CGFloat? = nil
     @State private var distances: [CGFloat] = []
+    /// Where each confirmed dart landed, relative to the centre in units of
+    /// the board radius, so the results show the real spots at any size.
+    @State private var offsets: [CGVector] = []
+    @State private var pendingOffset: CGVector? = nil
     @State private var showResults = false
 
     private var players: [GamePlayer] { config.players }
@@ -27,7 +31,7 @@ struct ThrowForBullView: View {
                 VStack(spacing: 4) {
                     Text("THROW FOR THE BULL")
                         .font(OcheFont.heading(26))
-                        .foregroundStyle(mode.accentColor)
+                        .foregroundStyle(Theme.accent)
 
                     if showResults {
                         Text("Closest to the bull throws first")
@@ -56,15 +60,15 @@ struct ThrowForBullView: View {
 
                         if showResults {
                             ForEach(players.indices, id: \.self) { i in
-                                let point = pointFor(distance: distances[i], index: i, center: center, r: r)
                                 ResultMarker(
                                     label: "\(i + 1)",
-                                    color: i == 0 ? Theme.scoreCheckout : Theme.textSecondary
+                                    color: i == orderedIndices.first ? Theme.scoreCheckout : Theme.textSecondary
                                 )
-                                .position(point)
+                                .position(x: center.x + offsets[i].dx * r, y: center.y + offsets[i].dy * r)
+                                .accessibilityLabel("\(players[i].name)\(i == orderedIndices.first ? ", closest" : "")")
                             }
                         } else if let tapFraction {
-                            ResultMarker(label: "\(currentIndex + 1)", color: mode.accentColor)
+                            ResultMarker(label: "\(currentIndex + 1)", color: Theme.accent)
                                 .position(tapFraction)
                         }
                     }
@@ -83,17 +87,23 @@ struct ThrowForBullView: View {
                 .padding(.horizontal, 24)
 
                 if showResults {
+                    // Scrolls only when the list is taller than the room left
+                    // (many players or large text); START stays visible.
+                    ScrollView {
                     VStack(spacing: 10) {
                         ForEach(orderedIndices, id: \.self) { i in
                             HStack {
                                 Image(systemName: i == orderedIndices.first ? "scope" : "circle")
-                                    .foregroundStyle(i == orderedIndices.first ? mode.accentColor : Theme.textTertiary)
+                                    .foregroundStyle(i == orderedIndices.first ? Theme.accent : Theme.textTertiary)
                                     .frame(width: 24)
                                 Text(players[i].name.uppercased())
                                     .font(OcheFont.heading(18))
-                                    .foregroundStyle(i == orderedIndices.first ? mode.accentColor : Theme.textPrimary)
+                                    .foregroundStyle(i == orderedIndices.first ? Theme.accent : Theme.textPrimary)
                                 Spacer()
-                                Text(String(format: "%.0f%% from center", (1 - distances[i]) * 100))
+                                // Distance from the bullseye as a share of the board radius.
+                                Text(i == orderedIndices.first
+                                     ? "Closest"
+                                     : String(format: "%.0f%% out", distances[i] * 100))
                                     .font(OcheFont.body(12))
                                     .foregroundStyle(Theme.textSecondary)
                             }
@@ -103,8 +113,8 @@ struct ThrowForBullView: View {
                         }
                     }
                     .padding(.horizontal, 20)
-
-                    Spacer(minLength: 0)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
 
                     Button {
                         config.players = orderedIndices.map { players[$0] }
@@ -115,7 +125,7 @@ struct ThrowForBullView: View {
                             .font(OcheFont.heading(20))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, Spacing.lg)
-                            .background(RoundedRectangle(cornerRadius: Corner.xl).fill(mode.accentColor))
+                            .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.accent))
                             .foregroundStyle(Color.black)
                     }
                     .buttonStyle(SquashButtonStyle())
@@ -132,7 +142,7 @@ struct ThrowForBullView: View {
                                 .font(OcheFont.heading(18))
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, Spacing.lg)
-                                .background(RoundedRectangle(cornerRadius: Corner.xl).fill(mode.accentColor))
+                                .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.accent))
                                 .foregroundStyle(Color.black)
                         }
                         .buttonStyle(SquashButtonStyle())
@@ -147,7 +157,8 @@ struct ThrowForBullView: View {
                 }
             }
         }
-        .navigationBarBackButtonHidden(true)
+        // The system back button stays: going back to fix a name or the
+        // options must always be possible before the match starts.
     }
 
     private var orderedIndices: [Int] {
@@ -168,6 +179,10 @@ struct ThrowForBullView: View {
 
         tapFraction = local
         pendingDistance = distance
+        // A tap beside the board counts as the board's edge.
+        let raw = sqrt(dx * dx + dy * dy) / r
+        let scale = raw > 1 ? 1 / raw : 1
+        pendingOffset = CGVector(dx: dx / r * scale, dy: dy / r * scale)
         HapticManager.shared.dartThrown()
         SoundManager.shared.play(.dartHit)
     }
@@ -176,7 +191,9 @@ struct ThrowForBullView: View {
     private func confirmThrow() {
         guard let pendingDistance else { return }
         distances.append(pendingDistance)
+        offsets.append(pendingOffset ?? .zero)
         self.pendingDistance = nil
+        pendingOffset = nil
 
         if isLastPlayer {
             withAnimation(Motion.settle) {
@@ -186,14 +203,6 @@ struct ThrowForBullView: View {
             currentIndex += 1
             tapFraction = nil
         }
-    }
-
-    private func pointFor(distance: CGFloat, index: Int, center: CGPoint, r: CGFloat) -> CGPoint {
-        // Results screen: fan the recorded throws out at their recorded
-        // distance from center at evenly-spaced angles for legibility.
-        let angle = Angle.degrees(-90 + Double(index) * (360.0 / Double(max(players.count, 1))))
-        let radius = distance * r
-        return CGPoint(x: center.x + radius * CGFloat(cos(angle.radians)), y: center.y + radius * CGFloat(sin(angle.radians)))
     }
 }
 
@@ -209,6 +218,7 @@ private struct ResultMarker: View {
             Circle().fill(color)
             Text(label)
                 .font(OcheFont.bodyBold(11))
+                .minimumScaleFactor(0.5)
                 .foregroundStyle(Color.black)
         }
         .frame(width: 22, height: 22)

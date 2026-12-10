@@ -1,17 +1,11 @@
 import SwiftUI
 
-/// Central color & style palette for OCHE — "Direction F: Tour Ready":
-/// a near-black navy canvas, hairline-bordered surfaces (depth via elevation
-/// and shadow, not glow), and one confident brand accent instead of the old
-/// cyan→violet gradient.
+/// Central color & style palette for OCHE: a near-black navy canvas,
+/// hairline-bordered surfaces and one brand accent, lime.
 ///
-/// Property *names* below are unchanged from the original "Direction C"
-/// palette (touching every one of their ~200 call sites across the app
-/// wasn't worth the risk) but most *values* are new — see each property's
-/// comment for what it actually renders as now. The one real bug fix baked
-/// in here: `bust` used to be aliased to the same color as `triple`-hits
-/// (both were `magenta`), so a bust and a triple-20 looked identical. They're
-/// now genuinely distinct colors.
+/// Colour carries meaning everywhere: lime is "act here" and "your turn",
+/// green is a double or a finish, red is a triple, pink-red is a bust.
+/// Some property names are older than their values (`cyan` is the accent).
 enum Theme {
     // MARK: Base
 
@@ -19,6 +13,10 @@ enum Theme {
     static let surface = Color(hex: 0x161922)
     static let surfaceElevated = Color(hex: 0x1E222E)
     static let stroke = Color.white.opacity(0.07)
+    /// Selected segment of a segmented control, idle avatar disc.
+    static let segment = Color(hex: 0x2A2F3D)
+    /// Highlighted row inside a list (the player on turn).
+    static let rowHighlight = Color(hex: 0x232837)
 
     static let textPrimary = Color.white
     static let textSecondary = Color.white.opacity(0.68)   // 9.0:1 on surface (was 0.55 → 6.1:1)
@@ -26,9 +24,12 @@ enum Theme {
 
     // MARK: Accent palette
 
-    /// The single brand accent ("oche" red/orange) — was the cyan half of
-    /// the old gradient; now the one confident accent used everywhere.
-    static let cyan = Color(hex: 0xFF5C39)
+    /// The brand accent: buttons, the player on turn, highlights.
+    static let accent = Color(hex: 0xC8F53C)
+    /// Text and icons on top of a solid accent fill.
+    static let onAccent = Color(hex: 0x0B0D12)
+    /// Older name for `accent`.
+    static let cyan = accent
     /// Secondary tint for triple-hits / Halve-It — genuinely distinct from
     /// both the brand accent and `bust` (previously this and `magenta`
     /// were the same color as `bust`).
@@ -60,12 +61,10 @@ enum Theme {
     static let double = green
     static let triple = Color(hex: 0xF05A4F)   // red, 5.2:1 on surface; double = green, single = white
 
-    // MARK: Score card thresholds
+    // MARK: Score card colors
 
-    static let scoreHigh = Color.white          // > 170
-    static let scoreMid = cyan                   // <= 170
-    static let scoreLow = amber                  // <= 100
-    static let scoreCheckout = green             // <= 40 "Checkout range!"
+    static let scoreHigh = Color.white
+    static let scoreCheckout = green             // a finish is possible
 
     // MARK: Game mode accent colors
 
@@ -84,14 +83,10 @@ enum Theme {
     static let bust = Color(hex: 0xFF5F73)  // 6.0:1 on surface (was E2364A → 4.1:1, below 4.5:1)
     static let near = green
 
-    /// Returns the score-card color for a remaining x01 score.
+    /// Score colour for a remaining x01 score: green as soon as it can be
+    /// finished this visit, white otherwise.
     static func scoreCardColor(forRemaining remaining: Int) -> Color {
-        switch remaining {
-        case ...40: return scoreCheckout
-        case ...100: return scoreLow
-        case ...170: return scoreMid
-        default: return scoreHigh
-        }
+        CheckoutTable.isCheckoutPossible(remaining) ? scoreCheckout : scoreHigh
     }
 
     /// Returns the tint color for a given dart multiplier.
@@ -114,10 +109,8 @@ extension Color {
     }
 }
 
-/// Flat near-black background used behind every screen, with a single
-/// restrained accent glow at the top — Direction F reserves glow for state
-/// (active player, checkout range), not decoration, so this is deliberately
-/// calmer than the old two-color corner-glow treatment.
+/// Near-black background behind every screen, with one soft accent glow
+/// at the top.
 struct AmbientBackground: View {
     var body: some View {
         ZStack {
@@ -125,41 +118,10 @@ struct AmbientBackground: View {
                 .ignoresSafeArea()
 
             RadialGradient(
-                colors: [Theme.cyan.opacity(0.12), .clear],
-                center: .top, startRadius: 10, endRadius: 520
+                colors: [Theme.accent.opacity(0.10), .clear],
+                center: .top, startRadius: 10, endRadius: 420
             )
             .ignoresSafeArea()
-
-            RadialGradient(
-                colors: [Theme.violet.opacity(0.07), .clear],
-                center: .bottomTrailing, startRadius: 10, endRadius: 460
-            )
-            .ignoresSafeArea()
-
-            // Faint board rings (bull, treble, double) bleeding off the top
-            // corner: the one texture that comes from the product itself.
-            BoardRings()
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-    }
-}
-
-/// Concentric ring outlines matching the dartboard's proportions.
-private struct BoardRings: View {
-    var body: some View {
-        GeometryReader { geo in
-            Canvas { context, size in
-                let center = CGPoint(x: size.width * 0.92, y: size.height * 0.04)
-                let r = size.width * 0.95
-                for frac in [0.085, 0.42, 0.47, 0.68, 0.73, 0.975] as [CGFloat] {
-                    let rect = CGRect(x: center.x - r * frac, y: center.y - r * frac,
-                                      width: r * frac * 2, height: r * frac * 2)
-                    context.stroke(Path(ellipseIn: rect), with: .color(.white.opacity(0.045)), lineWidth: 1)
-                }
-            }
-            .frame(width: geo.size.width, height: geo.size.height)
         }
     }
 }

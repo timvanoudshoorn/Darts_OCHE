@@ -14,9 +14,9 @@ struct OCHEApp: App {
         WindowGroup {
             HomeView()
                 .environmentObject(settings)
-                // Scales up to the first accessibility size; beyond that the
-                // fixed-layout game screens would clip.
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                // Follows the system text size up to the largest standard
+                // size (see appTextLimit).
+                .dynamicTypeSize(...appTextLimit)
         }
         .modelContainer(for: [PlayerProfile.self, MatchRecord.self])
     }

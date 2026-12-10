@@ -97,6 +97,10 @@ struct PopupEvent: Identifiable, Equatable {
         PopupEvent(title: "Turn Done", subtitle: "Next: \(playerName)", icon: "arrow.right.circle.fill", kind: .info, color: Theme.glowSky)
     }
 
+    static func draw() -> PopupEvent {
+        PopupEvent(title: "Draw", subtitle: "Shared top score", icon: "equal.circle.fill", kind: .info, color: Theme.textPrimary)
+    }
+
     static func gameOver(winner: String) -> PopupEvent {
         PopupEvent(title: "Game Over", subtitle: "\(winner) wins!", icon: "trophy.fill", kind: .checkout, color: Theme.scoreCheckout)
     }

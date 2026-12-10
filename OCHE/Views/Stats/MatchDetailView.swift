@@ -47,7 +47,7 @@ struct MatchDetailView: View {
             HStack {
                 Text(name.uppercased())
                     .font(OcheFont.heading(16))
-                    .foregroundStyle(isWinner ? match.mode.accentColor : Theme.textPrimary)
+                    .foregroundStyle(isWinner ? Theme.accent : Theme.textPrimary)
                 if isWinner {
                     Image(systemName: "crown.fill")
                         .foregroundStyle(Theme.scoreCheckout)

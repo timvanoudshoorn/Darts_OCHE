@@ -31,6 +31,17 @@ struct GameLaunchConfig: Hashable, Codable {
         index < playerInputModes.count ? playerInputModes[index] : inputMode
     }
 
+    /// Same match, but the second player throws first and the first player
+    /// moves to the back. Input modes move along with their players.
+    func rotatedStarter() -> GameLaunchConfig {
+        guard players.count > 1 else { return self }
+        var next = self
+        next.players = Array(players.dropFirst()) + [players[0]]
+        let modes = players.indices.map { inputMode(forPlayer: $0) }
+        next.playerInputModes = Array(modes.dropFirst()) + [modes[0]]
+        return next
+    }
+
     // Standard Darts
     var startingScore: Int = 501
 

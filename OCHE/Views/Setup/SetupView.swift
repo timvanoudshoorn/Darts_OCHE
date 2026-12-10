@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 /// Quick setup: player names + mode-specific options, then straight into play.
 struct SetupView: View {
@@ -11,12 +12,25 @@ struct SetupView: View {
     /// Scoring input picked in this setup, by player index. Anyone not listed
     /// uses what they chose in earlier games (see `PlayerPreferences`).
     @State private var chosenModes: [Int: InputMode] = [:]
-    @State private var throwForBull = true
+    @State private var throwForBull: Bool
+
+    /// Known players, most active first, offered as one-tap chips.
+    @Query(sort: \PlayerProfile.totalMatchesPlayed, order: .reverse)
+    private var profiles: [PlayerProfile]
 
     init(mode: GameMode) {
         self.mode = mode
-        let defaultCount = mode == .killer ? 2 : 2
-        _playerNames = State(initialValue: (1...defaultCount).map { "Player \($0)" })
+        // Start from the last setup of this mode, so a rematch next time is
+        // just START. Otherwise empty fields with "Player N" as placeholder:
+        // typing a name needs no deleting first.
+        let last = SetupMemory.load(mode)
+        var names = last?.names ?? ["", ""]
+        let range = mode.playerRange
+        while names.count < range.lowerBound { names.append("") }
+        if names.count > range.upperBound { names = Array(names.prefix(range.upperBound)) }
+        _playerNames = State(initialValue: names)
+        _config = State(initialValue: last?.config ?? GameLaunchConfig())
+        _throwForBull = State(initialValue: last?.throwForBull ?? true)
     }
 
     private var canAddPlayer: Bool { playerNames.count < mode.playerRange.upperBound }
@@ -31,7 +45,7 @@ struct SetupView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(mode.title.uppercased())
                             .font(OcheFont.heading(32))
-                            .foregroundStyle(mode.accentColor)
+                            .foregroundStyle(Theme.accent)
                         Text(mode.subtitle)
                             .font(OcheFont.body(14))
                             .foregroundStyle(Theme.textSecondary)
@@ -46,15 +60,17 @@ struct SetupView: View {
                     }
 
                     Button {
-                        config.players = playerNames.map { GamePlayer(name: $0.isEmpty ? "Player" : $0) }
+                        let names = PlayerName.resolve(playerNames)
+                        config.players = names.map { GamePlayer(name: $0) }
                         config.playerInputModes = playerNames.indices.map { inputMode(for: $0) }
                         if supportsTypedTotals {
                             // Remember each named player's choice for every future game.
-                            for i in playerNames.indices where !playerNames[i].isEmpty {
-                                PlayerPreferences.setInputMode(inputMode(for: i), for: playerNames[i])
+                            for i in names.indices where !PlayerName.isPlaceholder(names[i]) {
+                                PlayerPreferences.setInputMode(inputMode(for: i), for: names[i])
                             }
                         }
-                        if throwForBull {
+                        SetupMemory.save(mode, names: playerNames.map(PlayerName.clean), config: config, throwForBull: throwForBull)
+                        if throwForBull, playerNames.count > 1 {
                             router.path.append(Route.bullThrow(mode, config))
                         } else {
                             router.path.append(Route.play(mode, config))
@@ -66,7 +82,7 @@ struct SetupView: View {
                             .padding(.vertical, Spacing.lg)
                             .background(
                                 RoundedRectangle(cornerRadius: Corner.xl)
-                                    .fill(mode.accentColor)
+                                    .fill(Theme.accent)
                             )
                             .foregroundStyle(Color.black)
                     }
@@ -95,17 +111,18 @@ struct SetupView: View {
             }
 
             ForEach(playerNames.indices, id: \.self) { i in
+                VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     // Initial in a tinted disc: reads as "a person", and
                     // updates as the name is typed.
                     Text(initial(for: playerNames[i], slot: i))
                         .font(OcheFont.heading(16))
-                        .foregroundStyle(mode.accentColor)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(mode.accentColor.opacity(0.16)))
-                        .overlay(Circle().strokeBorder(mode.accentColor.opacity(0.45), lineWidth: 1))
+                        .foregroundStyle(Theme.accent)
+                        .scaledSquare(34)
+                        .background(Circle().fill(Theme.accent.opacity(0.16)))
+                        .overlay(Circle().strokeBorder(Theme.accent.opacity(0.45), lineWidth: 1))
                         .accessibilityHidden(true)
-                    TextField("Player \(i + 1)", text: $playerNames[i])
+                    TextField("Player \(i + 1)", text: nameBinding(i))
                         .font(OcheFont.body(17))
                         .textFieldStyle(.plain)
                         .textInputAutocapitalization(.words)
@@ -126,12 +143,13 @@ struct SetupView: View {
                             playerNames.remove(at: i)
                         } label: {
                             Image(systemName: "minus.circle.fill")
-                                .font(.system(size: 22))
+                                .symbolFont(22)
                                 .foregroundStyle(Theme.bust)
                                 .frame(width: 44, height: 44)
                         }
                         .accessibilityLabel("Remove \(playerNames[i].isEmpty ? "player \(i + 1)" : playerNames[i])")
                     }
+                }
                 }
                 .padding(Spacing.md)
                 .cardStyle(cornerRadius: Corner.md)
@@ -139,21 +157,89 @@ struct SetupView: View {
 
             if canAddPlayer {
                 Button {
-                    playerNames.append("Player \(playerNames.count + 1)")
+                    playerNames.append("")
                 } label: {
                     HStack {
                         Image(systemName: "plus.circle.fill")
                         Text("Add Player")
                             .font(OcheFont.bodyBold(15))
                     }
-                    .foregroundStyle(mode.accentColor)
+                    .foregroundStyle(Theme.accent)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, Spacing.md)
-                    .background(RoundedRectangle(cornerRadius: Corner.md).strokeBorder(mode.accentColor.opacity(0.4), lineWidth: 1.5, antialiased: true))
+                    .background(RoundedRectangle(cornerRadius: Corner.md).strokeBorder(Theme.accent.opacity(0.4), lineWidth: 1.5, antialiased: true))
                 }
                 .buttonStyle(SquashButtonStyle())
             }
+
+            if !suggestions.isEmpty {
+                knownPlayers
+            }
         }
+    }
+
+    // MARK: Known players
+
+    /// Saved players who are not in this game yet (at most 8).
+    private var suggestions: [String] {
+        let inGame = Set(playerNames.map(PlayerName.key))
+        return profiles
+            .map(\.name)
+            .filter { !PlayerName.isPlaceholder($0) && !inGame.contains(PlayerName.key($0)) }
+            .prefix(8)
+            .map { $0 }
+    }
+
+    /// One tap puts a known player in the first empty seat (or a new one).
+    private var knownPlayers: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("TAP TO ADD")
+                .font(OcheFont.label(12))
+                .foregroundStyle(Theme.textTertiary)
+                .tracking(1)
+            FlowLayout(spacing: 8) {
+                ForEach(suggestions, id: \.self) { name in
+                    let canPlace = playerNames.contains(where: { PlayerName.clean($0).isEmpty }) || canAddPlayer
+                    Button {
+                        add(name)
+                    } label: {
+                        Text(name)
+                            .font(OcheFont.bodyBold(15))
+                            .lineLimit(1)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                            .background(Capsule().fill(Theme.surface))
+                            .overlay(Capsule().strokeBorder(Theme.stroke, lineWidth: 1))
+                            .foregroundStyle(Theme.textPrimary)
+                    }
+                    .buttonStyle(SquashButtonStyle())
+                    .disabled(!canPlace)
+                    .opacity(canPlace ? 1 : 0.4)
+                    .accessibilityLabel("Add \(name)")
+                }
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private func add(_ name: String) {
+        if let empty = playerNames.firstIndex(where: { PlayerName.clean($0).isEmpty }) {
+            playerNames[empty] = name
+        } else if canAddPlayer {
+            playerNames.append(name)
+        }
+    }
+
+    /// Bounds-checked binding: removing a row while its field is focused can
+    /// otherwise read past the end of the array and crash. Also caps length.
+    private func nameBinding(_ index: Int) -> Binding<String> {
+        Binding(
+            get: { index < playerNames.count ? playerNames[index] : "" },
+            set: { newValue in
+                guard index < playerNames.count else { return }
+                playerNames[index] = String(newValue.prefix(PlayerName.maxLength))
+            }
+        )
     }
 
     private func initial(for name: String, slot: Int) -> String {
@@ -234,15 +320,15 @@ struct SetupView: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: current == .perDart ? "hand.tap.fill" : "number.square.fill")
-                    .font(.system(size: 14, weight: .bold))
+                    .symbolFont(14, weight: .bold)
                 Text(current == .perDart ? "Per dart" : "Total")
                     .font(OcheFont.bodyBold(13))
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 44)
-            .background(Capsule().fill(mode.accentColor.opacity(0.14)))
-            .overlay(Capsule().strokeBorder(mode.accentColor.opacity(0.4), lineWidth: 1))
-            .foregroundStyle(mode.accentColor)
+            .background(Capsule().fill(Theme.accent.opacity(0.14)))
+            .overlay(Capsule().strokeBorder(Theme.accent.opacity(0.4), lineWidth: 1))
+            .foregroundStyle(Theme.accent)
         }
         .buttonStyle(SquashButtonStyle())
         .accessibilityLabel("Scoring input")
@@ -257,17 +343,19 @@ struct SetupView: View {
         } label: {
             Text("\(score)")
                 .font(OcheFont.heading(28))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, Spacing.md)
                 .background(
                     RoundedRectangle(cornerRadius: Corner.md)
-                        .fill(isSelected ? mode.accentColor.opacity(0.22) : Theme.surface)
+                        .fill(isSelected ? Theme.accent.opacity(0.22) : Theme.surface)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: Corner.md)
-                        .strokeBorder(isSelected ? mode.accentColor : Theme.stroke, lineWidth: isSelected ? 2 : 1)
+                        .strokeBorder(isSelected ? Theme.accent : Theme.stroke, lineWidth: isSelected ? 2 : 1)
                 )
-                .foregroundStyle(isSelected ? mode.accentColor : Theme.textSecondary)
+                .foregroundStyle(isSelected ? Theme.accent : Theme.textSecondary)
         }
         .buttonStyle(SquashButtonStyle())
     }
@@ -285,7 +373,7 @@ struct SetupView: View {
                     .font(OcheFont.bodyBold(15))
                     .foregroundStyle(Theme.textPrimary)
             }
-            .tint(mode.accentColor)
+            .tint(Theme.accent)
 
             if let subtitle {
                 Text(subtitle)
@@ -303,12 +391,12 @@ struct SetupView: View {
             HStack {
                 Text("\(value.wrappedValue)")
                     .font(OcheFont.heading(28))
-                    .foregroundStyle(mode.accentColor)
+                    .foregroundStyle(Theme.accent)
                 Spacer()
                 Stepper(title, value: value, in: range)
                     .labelsHidden()
                     .accessibilityValue("\(value.wrappedValue)")
-                    .tint(mode.accentColor)
+                    .tint(Theme.accent)
             }
             .padding(Spacing.md)
             .cardStyle(cornerRadius: Corner.md)

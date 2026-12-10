@@ -107,8 +107,10 @@ extension View {
     func screenFlash(_ color: Binding<Color?>, settings: SettingsStore) -> some View {
         overlay(
             Group {
-                if settings.flashEnabled, let flashColor = color.wrappedValue {
-                    flashColor
+                // The colour is always cleared, also with flashes turned off,
+                // so a stale flash can't fire later when they are turned on.
+                if let flashColor = color.wrappedValue {
+                    (settings.flashEnabled ? flashColor : Color.clear)
                         .opacity(0.18)
                         .ignoresSafeArea()
                         .transition(.opacity)

@@ -33,9 +33,12 @@ final class PlayerProfile {
     }
 
     /// Folds a completed match's stats into this profile's lifetime aggregates.
-    func record(stats: MatchStatistics, won: Bool) {
+    /// `includeScoring` is false for modes whose darts are not 501-style
+    /// scoring darts (Cricket, Killer...); those only count as played/won.
+    func record(stats: MatchStatistics, won: Bool, includeScoring: Bool = true) {
         totalMatchesPlayed += 1
         if won { totalMatchesWon += 1 }
+        guard includeScoring else { return }
         totalDartsThrown += stats.dartsThrown
         totalPointsScored += stats.totalScoredPoints
         total180s += stats.oneEightys

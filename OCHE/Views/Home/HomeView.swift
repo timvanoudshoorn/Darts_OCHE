@@ -1,14 +1,12 @@
 import SwiftUI
 
-/// App entry screen — the real main menu: branding, then Play / Stats /
-/// Settings as actual buttons (not a tab bar). "Play" drills into
-/// `ModeSelectView` for the full game-mode list; Stats and Settings present
-/// as sheets, same as before.
+/// App entry screen: a one-tap rematch of the last game, every game mode as
+/// a tile, and the way into Stats and Settings.
 struct HomeView: View {
     @StateObject private var router = AppRouter()
     @State private var showSettings = false
     @State private var showStats = false
-    @State private var appeared = false
+    @State private var lastPlayed: (mode: GameMode, snapshot: SetupMemory.Snapshot)? = nil
 
     /// Surfaced on the home footer so a freshly sideloaded build is provably
     /// the new one (reads CFBundleShortVersionString / CFBundleVersion).
@@ -23,45 +21,9 @@ struct HomeView: View {
             ZStack {
                 AmbientBackground()
 
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-
-                    hero
-                        .padding(.bottom, 36)
-
-                    VStack(spacing: 12) {
-                        // One clear primary action, two quieter secondary tiles.
-                        NavigationLink(value: Route.modeSelect) {
-                            MenuButton(title: "Play", icon: "play.fill", style: .primary)
-                        }
-                        .buttonStyle(SquashButtonStyle())
-
-                        HStack(spacing: 12) {
-                            Button { showStats = true } label: {
-                                MenuTile(title: "Stats", icon: "chart.bar.xaxis")
-                            }
-                            .buttonStyle(SquashButtonStyle())
-
-                            Button { showSettings = true } label: {
-                                MenuTile(title: "Settings", icon: "gearshape.fill")
-                            }
-                            .buttonStyle(SquashButtonStyle())
-                        }
-                    }
-                    .padding(.horizontal, 24)
-                    .opacity(appeared ? 1 : 0)
-                    .offset(y: appeared ? 0 : 16)
-                    .animation(Motion.reveal.delay(0.1), value: appeared)
-
-                    Spacer(minLength: 0)
-
-                    Text("DART MASTERS · \(versionString)")
-                        .font(OcheFont.label(11))
-                        .foregroundStyle(Theme.textTertiary)
-                        .padding(.bottom, 24)
-                }
-                .padding(.horizontal, 20)
+                ScrollView { menu }
             }
+            .onAppear { lastPlayed = SetupMemory.lastPlayed() }
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .modeSelect:
@@ -74,9 +36,10 @@ struct HomeView: View {
                     GameRouterView(mode: mode, config: config)
                 }
             }
-            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbar(.hidden, for: .navigationBar)
             .tint(Theme.textPrimary)
-            .sheet(isPresented: $showSettings) {
+            // "Delete All Stats and Players" also forgets the rematch.
+            .sheet(isPresented: $showSettings, onDismiss: { lastPlayed = SetupMemory.lastPlayed() }) {
                 SettingsSheet()
             }
             .sheet(isPresented: $showStats) {
@@ -85,108 +48,160 @@ struct HomeView: View {
         }
         .environmentObject(router)
         .preferredColorScheme(.dark)
-        .onAppear { appeared = true }
     }
 
-    /// Hero header: a real, upright dartboard (20 at the top) above the
-    /// wordmark. Static on purpose: spinning loses the board's orientation
-    /// and is decoration, not information.
-    private var hero: some View {
-        VStack(spacing: 18) {
-            ZStack {
-                Circle()
-                    .fill(Theme.cyan.opacity(0.22))
-                    .frame(width: 250, height: 250)
-                    .blur(radius: 44)
-                Dartboard()
-                    .frame(width: 250, height: 250)
-                    .shadow(color: .black.opacity(0.6), radius: 18, y: 8)
-            }
-            .accessibilityHidden(true)
-
-            VStack(spacing: 4) {
+    private var menu: some View {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            HStack {
                 Text("DART MASTERS")
                     .font(OcheFont.scoreDisplay(34))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                Text("Pick a mode and start throwing.")
-                    .font(OcheFont.body(14))
-                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: Spacing.sm)
+                Button { showSettings = true } label: {
+                    Image(systemName: "gearshape.fill")
+                        .symbolFont(17, weight: .bold)
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(Theme.surface))
+                        .overlay(Circle().strokeBorder(Theme.stroke, lineWidth: 1))
+                }
+                .buttonStyle(SquashButtonStyle())
+                .accessibilityLabel("Settings")
             }
+
+            if let lastPlayed {
+                rematchCard(lastPlayed.mode, lastPlayed.snapshot)
+            }
+
+            HStack {
+                Text("Games")
+                    .font(OcheFont.heading(20))
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                NavigationLink(value: Route.modeSelect) {
+                    Text("About the games")
+                        .font(OcheFont.bodyBold(14))
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(minHeight: 44)
+                }
+            }
+
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(Self.tileOrder) { mode in
+                    NavigationLink(value: Route.setup(mode)) {
+                        ModeTile(mode: mode)
+                    }
+                    .buttonStyle(SquashButtonStyle())
+                }
+
+                Button { showStats = true } label: {
+                    Label("Stats", systemImage: "chart.bar.xaxis")
+                        .font(OcheFont.heading(20))
+                        .foregroundStyle(Theme.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 82)
+                        .overlay(RoundedRectangle(cornerRadius: Corner.xl).strokeBorder(Color.white.opacity(0.12), lineWidth: 1.5))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(SquashButtonStyle())
+            }
+
+            Text("DART MASTERS · \(versionString)")
+                .font(OcheFont.label(11))
+                .foregroundStyle(Theme.textTertiary)
+                .frame(maxWidth: .infinity)
         }
-    }
-}
-
-/// Compact secondary tile (icon over title) for Stats and Settings.
-private struct MenuTile: View {
-    let title: String
-    let icon: String
-
-    var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: icon)
-                .font(.system(size: 20, weight: .bold))
-                .foregroundStyle(Theme.textSecondary)
-            Text(title.uppercased())
-                .font(OcheFont.heading(15))
-                .foregroundStyle(Theme.textPrimary)
-        }
-        .frame(maxWidth: .infinity, minHeight: 72)
-        .background(
-            RoundedRectangle(cornerRadius: Corner.lg)
-                .fill(LinearGradient(colors: [Theme.surfaceElevated, Theme.surface], startPoint: .top, endPoint: .bottom))
-        )
-        .overlay(RoundedRectangle(cornerRadius: Corner.lg).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
-        .shadow(color: Color.black.opacity(0.35), radius: 8, y: 5)
-    }
-}
-
-/// A main-menu row: icon, title, chevron. `.primary` gets a solid brand-accent
-/// fill (the one moment of color-as-action on this screen); `.secondary`
-/// stays a flat surface tile, matching Direction F's "glow/fill is reserved
-/// for the primary action" principle.
-private struct MenuButton: View {
-    enum Style { case primary, secondary }
-
-    let title: String
-    let icon: String
-    let style: Style
-
-    var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 18, weight: .bold))
-                .frame(width: 22)
-            Text(title.uppercased())
-                .font(OcheFont.heading(17))
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 14, weight: .bold))
-                .opacity(0.6)
-        }
-        .foregroundStyle(style == .primary ? Color.black : Theme.textPrimary)
         .padding(.horizontal, Spacing.xl)
-        .padding(.vertical, 17)
-        .background(
-            RoundedRectangle(cornerRadius: Corner.lg)
-                .fill(style == .primary
-                    ? AnyShapeStyle(LinearGradient(
-                        colors: [Theme.cyan, Theme.cyan.opacity(0.82)],
-                        startPoint: .top, endPoint: .bottom))
-                    : AnyShapeStyle(LinearGradient(
-                        colors: [Theme.surfaceElevated, Theme.surface],
-                        startPoint: .top, endPoint: .bottom))
-                )
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: Corner.lg)
-                .strokeBorder(
-                    style == .primary ? Color.white.opacity(0.25) : Color.white.opacity(0.08),
-                    lineWidth: 1
-                )
-        )
-        .shadow(color: style == .primary ? Theme.cyan.opacity(0.4) : Color.black.opacity(0.35), radius: style == .primary ? 16 : 8, y: 5)
+        .padding(.vertical, Spacing.md)
+    }
+
+    /// 301/501 first: it is what most games are.
+    private static let tileOrder: [GameMode] = [.standard, .cricket, .aroundTheClock, .countUp, .killer, .halveIt, .practice170]
+
+    private func rematchCard(_ mode: GameMode, _ snapshot: SetupMemory.Snapshot) -> some View {
+        let names = PlayerName.resolve(snapshot.names)
+        let title = mode == .standard ? "\(snapshot.config.startingScore)" : mode.title
+
+        return VStack(alignment: .leading, spacing: Spacing.md) {
+            Text("SAME AS LAST TIME")
+                .font(OcheFont.label(13))
+                .tracking(1)
+                .foregroundStyle(Theme.textSecondary)
+
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(title)
+                    .font(OcheFont.scoreDisplay(mode == .standard ? 44 : 28))
+                    .foregroundStyle(Theme.accent)
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                Text(names.joined(separator: " · "))
+                    .font(OcheFont.heading(20))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+
+            Button { rematch(mode, snapshot) } label: {
+                Text("REMATCH")
+                    .font(OcheFont.heading(21))
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .background(RoundedRectangle(cornerRadius: Corner.lg).fill(Theme.accent))
+                    .foregroundStyle(Theme.onAccent)
+                    .shadow(color: Theme.accent.opacity(0.28), radius: 12, y: 6)
+            }
+            .buttonStyle(SquashButtonStyle())
+            .accessibilityLabel("Rematch: \(title), \(names.joined(separator: ", "))")
+        }
+        .padding(Spacing.lg)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardStyle(cornerRadius: Corner.xxl)
+    }
+
+    /// Starts the last game again without going through setup.
+    private func rematch(_ mode: GameMode, _ snapshot: SetupMemory.Snapshot) {
+        var config = snapshot.config
+        let names = PlayerName.resolve(snapshot.names)
+        config.players = names.map { GamePlayer(name: $0) }
+        config.playerInputModes = names.map { PlayerPreferences.inputMode(for: $0) ?? .perDart }
+        if snapshot.throwForBull, names.count > 1 {
+            router.path.append(Route.bullThrow(mode, config))
+        } else {
+            router.path.append(Route.play(mode, config))
+        }
+    }
+}
+
+/// A game mode on the home screen: its colour as a short strip, title and a
+/// few words.
+private struct ModeTile: View {
+    let mode: GameMode
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Capsule()
+                .fill(mode.accentColor)
+                .frame(width: 28, height: 4)
+            Spacer(minLength: Spacing.sm)
+            Text(mode.title)
+                .font(OcheFont.heading(19))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(mode.shortSubtitle)
+                .font(OcheFont.body(13))
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, minHeight: 82, alignment: .leading)
+        .cardStyle(cornerRadius: Corner.xl)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(mode.title). \(mode.subtitle)")
     }
 }
 

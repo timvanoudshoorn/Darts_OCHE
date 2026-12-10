@@ -38,7 +38,7 @@ struct VisitQuestionCard: View {
                     Spacer(minLength: 8)
                     Button(action: onCancel) {
                         Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .bold))
+                            .symbolFont(14, weight: .bold)
                             .frame(width: 44, height: 44)
                             .background(Circle().fill(Theme.surface))
                             .overlay(Circle().strokeBorder(Theme.stroke, lineWidth: 1.5))

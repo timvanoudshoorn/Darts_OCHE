@@ -1,48 +1,34 @@
 import SwiftUI
 
-/// A Direction F mode-list row: a flat surface card, a solid mode-colored
-/// icon badge (no glow/translucency), title and subtitle, and a chevron.
-/// Color here is a confident solid fill on the badge only — the card itself
-/// stays flat, no per-card glow wash behind it.
+/// A mode-list row: the mode's colour as a bar, title, what the game is, and
+/// a chevron.
 struct ModeCard: View {
     let mode: GameMode
 
     var body: some View {
-        HStack(spacing: Spacing.lg) {
-            ZStack {
-                RoundedRectangle(cornerRadius: Corner.md)
-                    .fill(LinearGradient(
-                        colors: [mode.accentColor, mode.accentColor.opacity(0.72)],
-                        startPoint: .top, endPoint: .bottom
-                    ))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Corner.md)
-                            .strokeBorder(Color.white.opacity(0.28), lineWidth: 1)
-                    )
-                    .shadow(color: mode.accentColor.opacity(0.45), radius: 8, y: 3)
-                Image(systemName: mode.icon)
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(Color.black)
-            }
-            .frame(width: 48, height: 48)
+        HStack(spacing: 14) {
+            Capsule()
+                .fill(mode.accentColor)
+                .frame(width: 5, height: 40)
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(mode.title)
-                    .font(OcheFont.heading(17))
+                    .font(OcheFont.heading(20))
                     .foregroundStyle(Theme.textPrimary)
                 Text(mode.subtitle)
-                    .font(OcheFont.body(12.5))
+                    .font(OcheFont.body(13))
                     .foregroundStyle(Theme.textSecondary)
             }
 
             Spacer(minLength: Spacing.sm)
 
             Image(systemName: "chevron.right")
-                .font(.system(size: 14, weight: .bold))
+                .symbolFont(14, weight: .bold)
                 .foregroundStyle(Theme.textTertiary)
         }
-        .padding(Spacing.md)
-        .cardStyle(cornerRadius: Corner.md)
+        .padding(.horizontal, Spacing.lg)
+        .frame(minHeight: 74)
+        .cardStyle(cornerRadius: Corner.xl)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(mode.title). \(mode.subtitle)")
     }

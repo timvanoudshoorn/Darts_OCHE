@@ -36,6 +36,19 @@ enum GameMode: String, CaseIterable, Identifiable, Codable {
         }
     }
 
+    /// A few words for the narrow tiles on the home screen.
+    var shortSubtitle: String {
+        switch self {
+        case .aroundTheClock: return "1 to 20 + Bull"
+        case .standard: return "301 · 501 · 701"
+        case .cricket: return "15-20 + Bull"
+        case .countUp: return "Highest score"
+        case .killer: return "Last one standing"
+        case .halveIt: return "Hit or lose half"
+        case .practice170: return "Checkout drill"
+        }
+    }
+
     var accentColor: Color {
         switch self {
         case .aroundTheClock: return Theme.modeAroundClock

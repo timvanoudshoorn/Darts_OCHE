@@ -37,47 +37,56 @@ struct NumberPad: View {
     /// displayed multiplier).
     var onThrow: (Dart) -> Void
 
-    private let numbers = Array((1...20).reversed())
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 5)
-
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: Spacing.sm) {
             MultiplierSelector(multiplier: $multiplier)
 
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(numbers, id: \.self) { n in
-                    let dart = Dart(value: n, multiplier: multiplier)
-                    NumberPadButton(dart: dart, state: stateFor(dart), accent: accent) {
-                        onThrow(dart)
+            // One block with hairline gaps instead of 23 floating buttons.
+            VStack(spacing: 1) {
+                ForEach(0..<4, id: \.self) { row in
+                    HStack(spacing: 1) {
+                        ForEach(1...5, id: \.self) { column in
+                            numberKey(row * 5 + column)
+                        }
+                    }
+                }
+                // 25 and the bull are their own keys, so neither depends on
+                // the multiplier above.
+                HStack(spacing: 1) {
+                    bullKey(Dart(value: 25, multiplier: .single), label: "25")
+                    bullKey(Dart(value: 25, multiplier: .double), label: "BULL")
+                    NumberPadButton(dart: Dart.miss, state: .normal, accent: accent, customLabel: "MISS", flat: true) {
+                        onThrow(Dart.miss)
                     }
                 }
             }
+            .background(Color.white.opacity(0.06))
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Theme.stroke, lineWidth: 1))
+        }
+    }
 
-            HStack(spacing: 8) {
-                let bullMultiplier: Multiplier = multiplier == .triple ? .double : multiplier
-                let bullDart = Dart(value: 25, multiplier: bullMultiplier)
-                NumberPadButton(dart: bullDart, state: stateFor(bullDart), accent: accent, customLabel: bullMultiplier == .double ? "D-BULL" : "BULL") {
-                    onThrow(bullDart)
-                }
-                .frame(maxWidth: .infinity)
-                NumberPadButton(dart: Dart.miss, state: .normal, accent: accent, customLabel: "MISS") {
-                    onThrow(Dart.miss)
-                }
-                .frame(maxWidth: .infinity)
-            }
+    private func numberKey(_ n: Int) -> some View {
+        let dart = Dart(value: n, multiplier: multiplier)
+        return NumberPadButton(dart: dart, state: stateFor(dart), accent: accent, flat: true) {
+            onThrow(dart)
+        }
+    }
+
+    private func bullKey(_ dart: Dart, label: String) -> some View {
+        NumberPadButton(dart: dart, state: stateFor(dart), accent: accent, customLabel: label, flat: true) {
+            onThrow(dart)
         }
     }
 }
 
-/// Single/Double/Triple selector — re-colors the entire pad below it. The
-/// active multiplier gets a confident solid fill (the one moment of color
-/// here); resting tabs stay flat, matching Direction F's "glow/fill is
-/// reserved for the active choice, not default chrome" principle.
+/// Single/Double/Triple as a segmented control. The labels carry the
+/// multiplier colour (double green, triple red) and the keys below follow.
 struct MultiplierSelector: View {
     @Binding var multiplier: Multiplier
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 4) {
             ForEach(Multiplier.allCases) { mult in
                 let isActive = multiplier == mult
                 Button {
@@ -85,23 +94,29 @@ struct MultiplierSelector: View {
                         multiplier = mult
                     }
                 } label: {
-                    Text(mult.fullName.uppercased())
+                    Text(mult.fullName)
                         .font(OcheFont.button(18))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, Spacing.md)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, minHeight: 40)
                         .background(
-                            RoundedRectangle(cornerRadius: Corner.md)
-                                .fill(isActive ? mult.color : Theme.surface)
+                            RoundedRectangle(cornerRadius: 10)
+                                .fill(isActive ? Theme.segment : Color.clear)
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: Corner.md)
-                                .strokeBorder(isActive ? Color.clear : Theme.stroke, lineWidth: 1)
+                            RoundedRectangle(cornerRadius: 10)
+                                .strokeBorder(isActive ? mult.color.opacity(0.7) : Color.clear, lineWidth: 1.5)
                         )
-                        .foregroundStyle(isActive ? Color.black : Theme.textSecondary)
+                        .foregroundStyle(mult.color)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(SquashButtonStyle())
+                .accessibilityAddTraits(isActive ? .isSelected : [])
             }
         }
+        .padding(4)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.stroke, lineWidth: 1))
     }
 }
 
@@ -112,6 +127,8 @@ struct NumberPadButton: View {
     let state: NumberPadCellState
     let accent: Color
     var customLabel: String? = nil
+    /// Square, borderless key for use inside the pad's single block.
+    var flat: Bool = false
     let action: () -> Void
 
     @State private var pulse = false
@@ -121,6 +138,8 @@ struct NumberPadButton: View {
         dart.isMiss ? Theme.textSecondary : dart.multiplier.color
     }
 
+    private var radius: CGFloat { flat ? 0 : 14 }
+
     var body: some View {
         Button {
             ripple = false
@@ -128,16 +147,16 @@ struct NumberPadButton: View {
             action()
         } label: {
             ZStack {
-                RoundedRectangle(cornerRadius: Corner.lg)
+                RoundedRectangle(cornerRadius: radius)
                     .fill(Theme.surface)
-                RoundedRectangle(cornerRadius: Corner.lg)
+                RoundedRectangle(cornerRadius: radius)
                     .fill(stateTint)
-                RoundedRectangle(cornerRadius: Corner.lg)
-                    .strokeBorder(borderColor, lineWidth: borderWidth)
+                RoundedRectangle(cornerRadius: radius)
+                    .strokeBorder(flat && state == .normal ? Color.clear : borderColor, lineWidth: borderWidth)
 
                 if ripple {
                     RippleBurst(color: baseColor)
-                        .clipShape(RoundedRectangle(cornerRadius: Corner.lg))
+                        .clipShape(RoundedRectangle(cornerRadius: radius))
                         .onAppear {
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.46) { ripple = false }
                         }
@@ -145,12 +164,16 @@ struct NumberPadButton: View {
 
                 VStack(spacing: 2) {
                     Text(customLabel ?? "\(dart.value)")
-                        .font(OcheFont.button(26))
+                        .font(OcheFont.button((customLabel?.count ?? 0) > 2 ? 19 : 25))
                         .foregroundStyle(textColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
 
                     if state == .checkout {
                         Label("OUT", systemImage: "checkmark")
                             .font(OcheFont.label(11))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                             .foregroundStyle(Color.black.opacity(0.65))
                     } else if state == .near {
                         Image(systemName: "arrow.right")
@@ -159,10 +182,11 @@ struct NumberPadButton: View {
                     }
                 }
             }
-            .frame(height: 56)
+            .frame(height: 52)
         }
         .buttonStyle(SquashButtonStyle())
-        .scaleEffect(state == .checkout && pulse ? 1.06 : 1.0)
+        .scaleEffect(state == .checkout && pulse && !flat ? 1.06 : 1.0)
+        .brightness(state == .checkout && pulse && flat ? 0.12 : 0)
         .onAppear {
             if state == .checkout {
                 withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) {

@@ -13,7 +13,7 @@ struct CricketGameView: View {
     @State private var showSettings = false
     @State private var showGameOver = false
 
-    private let accent = GameMode.cricket.accentColor
+    private let accent = Theme.accent
 
     var body: some View {
         Group {
@@ -36,9 +36,10 @@ struct CricketGameView: View {
         ZStack {
             AmbientBackground()
 
-            VStack(spacing: 16) {
+            VStack(spacing: 12) {
                 GameTopBar(
                     title: "Cricket",
+                    subtitle: "\(engine.currentPlayer.name)'s turn",
                     accent: accent,
                     canUndo: engine.canUndo,
                     onUndo: { engine.undo() },
@@ -47,14 +48,6 @@ struct CricketGameView: View {
                 )
 
                 CricketBoard(engine: engine, accent: accent)
-
-                HStack(spacing: 8) {
-                    Circle().fill(accent).frame(width: 8, height: 8)
-                    Text("\(engine.currentPlayer.name.uppercased())'S TURN")
-                        .font(OcheFont.label(13))
-                        .foregroundStyle(Theme.textSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
 
                 DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
 
@@ -117,7 +110,7 @@ struct CricketGameView: View {
             HapticManager.shared.checkout()
             SoundManager.shared.play(.checkout)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                showGameOver = true
+                if engine.isGameOver { showGameOver = true }
             }
             return
         }
@@ -163,7 +156,7 @@ struct CricketBoard: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
                         Text("\(engine.scores[i])")
-                            .font(OcheFont.heading(20))
+                            .font(OcheFont.scoreDisplay(26))
                             .foregroundStyle(isActive ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.textPrimary))
                         RoundedRectangle(cornerRadius: 1)
                             .fill(isActive ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Color.clear))
@@ -176,8 +169,13 @@ struct CricketBoard: View {
             ForEach(CricketState.numbers, id: \.self) { number in
                 let allClosed = engine.players.indices.allSatisfy { engine.marks(player: $0, number: number) >= 3 }
                 HStack {
-                    NumberBadge(number: number, dimmed: allClosed)
+                    Text(number == 25 ? "Bull" : "\(number)")
+                        .font(OcheFont.heading(20))
+                        .foregroundStyle(Theme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                         .frame(width: 44)
+                        .accessibilityHidden(true)
 
                     ForEach(engine.players.indices, id: \.self) { i in
                         MarkSymbol(marks: engine.marks(player: i, number: number), accent: accent)
@@ -199,29 +197,6 @@ struct CricketBoard: View {
     }
 }
 
-/// A mini dartboard number: black disc, white bold numeral (bull = red ring on green).
-struct NumberBadge: View {
-    var number: Int
-    var dimmed: Bool = false
-
-    var body: some View {
-        ZStack {
-            if number == 25 {
-                Circle().fill(Color(hex: 0x2E9B55))
-                Circle().fill(Color(hex: 0xC63A35)).padding(7)
-            } else {
-                Circle().fill(Color(hex: 0x0E0E0E))
-                Circle().strokeBorder(dimmed ? Theme.textTertiary : Color(hex: 0xC63A35), lineWidth: 1.5)
-                Text("\(number)")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(.white)
-            }
-        }
-        .frame(width: 30, height: 30)
-        .accessibilityHidden(true)
-    }
-}
-
 /// 0 marks = empty, 1 = slash, 2 = X, 3 = circled X (closed).
 struct MarkSymbol: View {
     var marks: Int
@@ -236,8 +211,8 @@ struct MarkSymbol: View {
             }
             if marks >= 1 {
                 Image(systemName: marks >= 2 ? "xmark" : "line.diagonal")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(marks >= 3 ? accent : Theme.textPrimary)
+                    .symbolFont(14, weight: .bold)
+                    .foregroundStyle(accent)
             } else {
                 Text("–")
                     .font(OcheFont.body(14))

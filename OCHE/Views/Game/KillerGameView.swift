@@ -13,7 +13,7 @@ struct KillerGameView: View {
     @State private var showSettings = false
     @State private var showGameOver = false
 
-    private let accent = GameMode.killer.accentColor
+    private let accent = Theme.accent
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 5)
 
     var body: some View {
@@ -37,9 +37,10 @@ struct KillerGameView: View {
         ZStack {
             AmbientBackground()
 
-            VStack(spacing: 16) {
+            VStack(spacing: 12) {
                 GameTopBar(
                     title: engine.phase == .assignment ? "Bull-Off" : "Killer",
+                    subtitle: "\(engine.currentPlayer.name)'s turn",
                     accent: accent,
                     canUndo: engine.canUndo,
                     onUndo: { engine.undo() },
@@ -49,21 +50,12 @@ struct KillerGameView: View {
 
                 statusCard
 
-                KillerBoard(
-                    owners: Dictionary(uniqueKeysWithValues: engine.players.indices.compactMap { i in
-                        engine.assignedNumber(for: i).map { ($0, KillerBoard.color(forPlayer: i)) }
-                    }),
-                    eliminated: Set(engine.players.indices.compactMap { i in
-                        engine.lives(for: i) == 0 ? engine.assignedNumber(for: i) : nil
-                    })
-                )
-                .frame(height: 200)
-
                 // Everyone is visible at once, no sideways scrolling: up to 4
                 // across, more players wrap onto a second row.
-                let compact = engine.players.count > 3
+                // Two big cards per row up to 4 players, four small ones after.
+                let compact = engine.players.count > 4
                 LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: min(engine.players.count, 4)),
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: compact ? 4 : 2),
                     spacing: 8
                 ) {
                     ForEach(engine.players.indices, id: \.self) { i in
@@ -75,7 +67,6 @@ struct KillerGameView: View {
                             lives: engine.lives(for: i),
                             isActive: i == engine.currentPlayerIndex,
                             accent: accent,
-                            playerColor: KillerBoard.color(forPlayer: i),
                             compact: compact
                         )
                     }
@@ -209,7 +200,7 @@ struct KillerGameView: View {
         return HStack(spacing: 8) {
             if isKillerBanner {
                 Image(systemName: "bolt.heart.fill")
-                    .font(.system(size: 16, weight: .bold))
+                    .symbolFont(16, weight: .bold)
                     .foregroundStyle(Theme.bust)
             }
             Text(text)
@@ -269,30 +260,38 @@ struct KillerGameView: View {
         let gameEnded = engine.throwDart(dart)
 
         if gameEnded {
-            popup = .gameOver(winner: playerName)
+            // The thrower is not always the winner (a self-hit can end it).
+            popup = .gameOver(winner: engine.winnerIndex.map { engine.players[$0].name } ?? playerName)
             flashColor = Theme.scoreCheckout
             HapticManager.shared.checkout()
             SoundManager.shared.play(.checkout)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                showGameOver = true
+                if engine.isGameOver { showGameOver = true }
             }
             return
         }
 
         switch cell {
         case .target:
-            popup = PopupEvent(title: "Going Live!", subtitle: "\(playerName) is live", icon: "flame.fill", kind: .success, color: accent)
-            HapticManager.shared.bigHit()
-            SoundManager.shared.play(.doubleHit)
+            if engine.isLive(previousPlayerIndex) {
+                popup = PopupEvent(title: "Going Live!", subtitle: "\(playerName) is live", icon: "flame.fill", kind: .success, color: accent)
+                HapticManager.shared.bigHit()
+                SoundManager.shared.play(.doubleHit)
+            } else {
+                let toGo = max(0, 3 - engine.marks(for: previousPlayerIndex))
+                popup = PopupEvent(title: "Hit", subtitle: "\(toGo) more to go live", icon: "checkmark.circle.fill", kind: .info, color: accent)
+                HapticManager.shared.dartThrown()
+                SoundManager.shared.play(.dartHit)
+            }
 
         case .bust:
-            popup = PopupEvent(title: "Self Hit!", subtitle: "Lost \(dart.multiplier.rawValue) life", icon: "heart.slash.fill", kind: .bust, color: Theme.bust)
+            popup = PopupEvent(title: "Self Hit!", subtitle: dart.multiplier.rawValue == 1 ? "Lost 1 life" : "Lost \(dart.multiplier.rawValue) lives", icon: "heart.slash.fill", kind: .bust, color: Theme.bust)
             flashColor = Theme.bust
             HapticManager.shared.bust()
             SoundManager.shared.play(.bust)
 
         case .checkout:
-            popup = PopupEvent(title: "Hit!", subtitle: "-\(dart.multiplier.rawValue) lives", icon: "burst.fill", kind: .danger, color: Theme.triple)
+            popup = PopupEvent(title: "Hit!", subtitle: dart.multiplier.rawValue == 1 ? "1 life taken" : "\(dart.multiplier.rawValue) lives taken", icon: "burst.fill", kind: .danger, color: Theme.triple)
             HapticManager.shared.bigHit()
             SoundManager.shared.play(.tripleHit)
 
@@ -309,23 +308,6 @@ struct KillerGameView: View {
     }
 }
 
-/// The real dartboard with each claimed number lit in its owner's colour;
-/// an eliminated owner's wedge greys out.
-struct KillerBoard: View {
-    var owners: [Int: Color]
-    var eliminated: Set<Int>
-
-    private static let palette: [Color] = [Theme.cyan, Theme.violet, Theme.green, Theme.amber, Theme.modeKiller, Theme.modePractice170, Theme.modeCricket, Theme.bust]
-
-    static func color(forPlayer i: Int) -> Color { palette[i % palette.count] }
-
-    var body: some View {
-        Dartboard(segmentOwners: owners, deadSegments: eliminated)
-            .accessibilityLabel("Killer board")
-            .accessibilityValue(owners.isEmpty ? "No numbers claimed yet" : "\(owners.count) numbers claimed")
-    }
-}
-
 /// Per-player Killer card: claimed number, live/marks status, lives remaining.
 struct KillerCard: View {
     var playerName: String
@@ -335,7 +317,6 @@ struct KillerCard: View {
     var lives: Int
     var isActive: Bool
     var accent: Color
-    var playerColor: Color = .white
     var compact: Bool = false
 
     private var isEliminated: Bool { lives == 0 }
@@ -343,11 +324,8 @@ struct KillerCard: View {
     var body: some View {
         VStack(spacing: 6) {
             HStack {
-                Circle()
-                    .fill(playerColor)
-                    .frame(width: 10, height: 10)
-                Text(playerName.uppercased())
-                    .font(OcheFont.label(compact ? 12 : 13))
+                Text(playerName)
+                    .font(OcheFont.bodyBold(compact ? 13 : 15))
                     .foregroundStyle(isActive ? Theme.textPrimary : Theme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -358,7 +336,7 @@ struct KillerCard: View {
             }
 
             Text(number.map { "\($0)" } ?? "—")
-                .font(OcheFont.scoreDisplay(compact ? (isActive ? 34 : 28) : (isActive ? 44 : 32)))
+                .font(OcheFont.scoreDisplay(compact ? 32 : 52))
                 .foregroundStyle(Theme.textPrimary)
 
             if !isLive {
@@ -391,18 +369,6 @@ struct KillerCard: View {
         .padding(compact ? Spacing.sm : Spacing.md)
         .frame(maxWidth: .infinity)
         .opacity(isEliminated ? 0.4 : 1.0)
-        .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.surface))
-        .overlay(
-            Group {
-                if isLive {
-                    RoundedRectangle(cornerRadius: Corner.xl)
-                        .strokeBorder(Theme.accentGradient, lineWidth: 2)
-                        .shadow(color: Theme.bust.opacity(0.5), radius: 8)
-                } else {
-                    RoundedRectangle(cornerRadius: Corner.xl)
-                        .strokeBorder(isActive ? accent.opacity(0.5) : Theme.stroke, lineWidth: isActive ? 2 : 1)
-                }
-            }
-        )
+        .cardStyle(cornerRadius: Corner.xl, isHighlighted: isActive, highlightColor: accent)
     }
 }

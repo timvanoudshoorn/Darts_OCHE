@@ -5,6 +5,8 @@ import SwiftUI
 /// are large tap targets.
 struct GameTopBar: View {
     var title: String
+    /// Small line under the title, e.g. "DOUBLE OUT" or whose turn it is.
+    var subtitle: String? = nil
     var accent: Color
     var canUndo: Bool
     var onUndo: () -> Void
@@ -21,10 +23,10 @@ struct GameTopBar: View {
     @State private var showMenu = false
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             Button { confirmQuit = true } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 16, weight: .bold))
+                    .symbolFont(16, weight: .bold)
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(Theme.surface))
                     .overlay(Circle().strokeBorder(Theme.stroke, lineWidth: 1.5))
@@ -40,16 +42,32 @@ struct GameTopBar: View {
                 Text("Progress in this match will be lost.")
             }
 
-            Text(title.uppercased())
-                .font(OcheFont.heading(20))
-                .foregroundStyle(accent)
-                .lineLimit(1)
+            // Same width as the two buttons on the right, so the title sits
+            // in the true middle.
+            Color.clear.frame(width: 44, height: 44)
 
-            Spacer()
+            VStack(spacing: 0) {
+                Text(title)
+                    .font(OcheFont.heading(21))
+                    .foregroundStyle(accent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                if let subtitle {
+                    Text(subtitle.uppercased())
+                        .font(OcheFont.label(11))
+                        .tracking(0.8)
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
 
             Button(action: onUndo) {
                 Image(systemName: "arrow.uturn.backward")
-                    .font(.system(size: 16, weight: .bold))
+                    .symbolFont(16, weight: .bold)
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(Theme.surface))
                     .overlay(Circle().strokeBorder(Theme.stroke, lineWidth: 1.5))
@@ -64,7 +82,7 @@ struct GameTopBar: View {
                 withAnimation(Motion.settle) { showMenu.toggle() }
             } label: {
                 Image(systemName: "gearshape.fill")
-                    .font(.system(size: 16, weight: .bold))
+                    .symbolFont(16, weight: .bold)
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(showMenu ? accent.opacity(0.18) : Theme.surface))
                     .overlay(Circle().strokeBorder(showMenu ? accent : Theme.stroke, lineWidth: 1.5))

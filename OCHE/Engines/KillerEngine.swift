@@ -129,7 +129,8 @@ final class KillerEngine: GameEngineBase<KillerState> {
             if alive.count <= 1 {
                 state.winnerIndex = alive.first ?? p
                 gameEnded = true
-            } else if state.currentTurnDarts.count >= 3 {
+            } else if state.currentTurnDarts.count >= 3 || state.lives[p] == 0 {
+                // A player who knocked themselves out cannot keep throwing.
                 state.turnsCompleted[p] += 1
                 state.currentTurnDarts = []
                 var next = (p + 1) % state.players.count

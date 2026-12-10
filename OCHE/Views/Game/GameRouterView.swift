@@ -6,6 +6,14 @@ struct GameRouterView: View {
     let config: GameLaunchConfig
 
     var body: some View {
+        game
+            // A phone on the oche must not lock between visits.
+            .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+            .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+    }
+
+    @ViewBuilder
+    private var game: some View {
         switch mode {
         case .standard:
             X01GameView(config: config, engine: X01Engine(players: config.players, startingScore: config.startingScore))

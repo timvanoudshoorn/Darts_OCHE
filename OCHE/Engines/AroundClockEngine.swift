@@ -31,13 +31,8 @@ struct AroundClockState: Codable, Equatable {
 
         var seq = Array(1...20)
         if reverse { seq.reverse() }
-        if finishOnBull {
-            if reverse {
-                seq = [25] + seq
-            } else {
-                seq = seq + [25]
-            }
-        }
+        // The bull is always the last target, also when going 20 down to 1.
+        if finishOnBull { seq.append(25) }
         self.sequence = seq
 
         self.progress = players.map { _ in 0 }
@@ -93,7 +88,11 @@ final class AroundClockEngine: GameEngineBase<AroundClockState> {
             var hit = false
             if let target = state.currentTarget(for: p), dart.value == target, dart.points > 0 {
                 let advance = state.multipliersCount ? dart.multiplier.rawValue : 1
-                state.progress[p] = min(state.sequence.count, state.progress[p] + advance)
+                // A double or triple may skip numbers, but never the bull:
+                // it still has to be hit on its own to finish.
+                var limit = state.sequence.count
+                if state.sequence.last == 25, target != 25 { limit -= 1 }
+                state.progress[p] = min(limit, state.progress[p] + advance)
                 hit = true
             }
 

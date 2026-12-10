@@ -13,7 +13,7 @@ struct CountUpGameView: View {
     @State private var showSettings = false
     @State private var showGameOver = false
 
-    private let accent = GameMode.countUp.accentColor
+    private let accent = Theme.accent
 
     /// Per-player override of the setup choice, changed from the switch above the pad.
     @State private var inputOverrides: [Int: InputMode] = [:]
@@ -52,9 +52,10 @@ struct CountUpGameView: View {
         ZStack {
             AmbientBackground()
 
-            VStack(spacing: 16) {
+            VStack(spacing: 12) {
                 GameTopBar(
                     title: "Count-Up",
+                    subtitle: "\(engine.currentPlayer.name)'s turn",
                     accent: accent,
                     canUndo: engine.canUndo,
                     onUndo: { engine.undo() },
@@ -71,33 +72,21 @@ struct CountUpGameView: View {
                         .foregroundStyle(Theme.textSecondary)
 
                     Text("\(engine.scores[engine.currentPlayerIndex])")
-                        .font(OcheFont.scoreDisplay(60))
-                        .foregroundStyle(Theme.accentGradient)
+                        .font(OcheFont.scoreDisplay(84))
+                        .foregroundStyle(accent)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                         .contentTransition(.numericText())
                         .animation(.default, value: engine.scores[engine.currentPlayerIndex])
                 }
                 .frame(maxWidth: .infinity)
 
-                if currentInput == .perDart {
-                    Dartboard(hits: engine.currentTurnDarts)
-                        .frame(maxHeight: 190)
-                }
-
                 if engine.players.count > 1 {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 12) {
-                            ForEach(engine.players.indices, id: \.self) { i in
-                                TotalScoreCard(
-                                    playerName: engine.players[i].name,
-                                    total: engine.scores[i],
-                                    isActive: i == engine.currentPlayerIndex,
-                                    accent: accent
-                                )
-                                .frame(width: 140)
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
+                    TotalScoreboard(
+                        names: engine.players.map(\.name),
+                        totals: engine.scores,
+                        current: engine.currentPlayerIndex
+                    )
                 }
 
                 if currentInput == .visitTotal {
@@ -124,12 +113,13 @@ struct CountUpGameView: View {
         let previousPlayerIndex = engine.currentPlayerIndex
         let gameEnded = engine.throwVisit(total: total)
         if gameEnded {
-            let winnerName = engine.winnerIndex.map { engine.players[$0].name }
-            popup = .gameOver(winner: winnerName ?? "")
+            popup = engine.winnerIndex.map { PopupEvent.gameOver(winner: engine.players[$0].name) } ?? PopupEvent.draw()
             flashColor = Theme.scoreCheckout
             HapticManager.shared.checkout()
             SoundManager.shared.play(.checkout)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { showGameOver = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                if engine.isGameOver { showGameOver = true }
+            }
             return
         }
         SpeechCaller.shared.callVisit(total)
@@ -145,13 +135,12 @@ struct CountUpGameView: View {
         let gameEnded = engine.throwDart(dart)
 
         if gameEnded {
-            let winnerName = engine.winnerIndex.map { engine.players[$0].name }
-            popup = .gameOver(winner: winnerName ?? "")
+            popup = engine.winnerIndex.map { PopupEvent.gameOver(winner: engine.players[$0].name) } ?? PopupEvent.draw()
             flashColor = Theme.scoreCheckout
             HapticManager.shared.checkout()
             SoundManager.shared.play(.checkout)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                showGameOver = true
+                if engine.isGameOver { showGameOver = true }
             }
             return
         }
@@ -174,69 +163,67 @@ struct CountUpGameView: View {
     }
 }
 
-/// Simple cumulative-total score card, used by Count-Up.
+/// Running totals for Count-Up and Halve-It: a table for two or three
+/// players, a grid of small cards for more (or on a short screen).
+struct TotalScoreboard: View {
+    let names: [String]
+    let totals: [Int]
+    let current: Int
+
+    var body: some View {
+        if names.count <= 3, PlayerGridLayout.hasTallScreen {
+            PlayerTable(rows: names.indices.map { i in
+                PlayerTable.Row(name: names[i], note: "", value: totals[i], isActive: i == current)
+            })
+        } else {
+            PlayerGrid(count: names.count) { i in
+                TotalScoreCard(
+                    playerName: names[i],
+                    total: totals[i],
+                    isActive: i == current,
+                    accent: Theme.accent,
+                    compact: names.count >= PlayerGridLayout.compactThreshold
+                )
+            }
+        }
+    }
+}
+
+/// Simple cumulative-total score card.
 struct TotalScoreCard: View {
     var playerName: String
     var total: Int
     var isActive: Bool
     var accent: Color
     var subtitle: String? = nil
-
-    @State private var ringPulse = false
+    var compact: Bool = false
 
     var body: some View {
-        VStack(spacing: 6) {
-            HStack {
-                Circle()
-                    .fill(isActive ? accent : Theme.textTertiary)
-                    .frame(width: 8, height: 8)
-                Text(playerName.uppercased())
-                    .font(OcheFont.label(14))
-                    .foregroundStyle(isActive ? Theme.textPrimary : Theme.textSecondary)
-                Spacer()
-            }
+        VStack(spacing: 2) {
+            Text(playerName)
+                .font(OcheFont.bodyBold(compact ? 13 : 15))
+                .foregroundStyle(isActive ? Theme.textPrimary : Theme.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
 
             Text("\(total)")
-                .font(OcheFont.scoreDisplay(isActive ? 48 : 34))
-                .foregroundStyle(Theme.textPrimary)
+                .font(OcheFont.scoreDisplay(compact ? 30 : 40))
+                .foregroundStyle(isActive ? accent : Theme.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
 
             if let subtitle {
                 Text(subtitle)
                     .font(OcheFont.body(12))
                     .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
             }
         }
-        .padding(Spacing.lg)
+        .padding(.vertical, Spacing.sm)
+        .padding(.horizontal, Spacing.xs)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.surface))
-        .overlay(
-            Group {
-                if isActive {
-                    RoundedRectangle(cornerRadius: Corner.xl)
-                        .strokeBorder(Theme.accentGradient, lineWidth: 2)
-                        .opacity(ringPulse ? 1.0 : 0.55)
-                } else {
-                    RoundedRectangle(cornerRadius: Corner.xl)
-                        .strokeBorder(Theme.stroke, lineWidth: 1)
-                }
-            }
-        )
-        .onAppear {
-            if isActive {
-                withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) {
-                    ringPulse = true
-                }
-            }
-        }
-        .onChange(of: isActive) { active in
-            if active {
-                withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) {
-                    ringPulse = true
-                }
-            } else {
-                ringPulse = false
-            }
-        }
-        .shadow(color: isActive ? accent.opacity(0.25) : .clear, radius: 16)
+        .cardStyle(cornerRadius: Corner.lg, isHighlighted: isActive, highlightColor: accent)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(playerName), \(total)\(subtitle.map { " \($0.lowercased())" } ?? "")\(isActive ? ", throwing" : "")")
     }
 }

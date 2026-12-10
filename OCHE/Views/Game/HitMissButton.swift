@@ -15,12 +15,17 @@ struct HitMissButton: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 2) {
+                // minHeight, not height: the button grows with larger text.
                 HStack(spacing: 8) {
                     if let systemImage { Image(systemName: systemImage).font(.title3.weight(.bold)) }
                     Text(title).font(OcheFont.button(24))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                 }
                 if let subtitle {
                     Text(subtitle).font(OcheFont.label(12)).opacity(0.85)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: height)

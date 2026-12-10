@@ -15,7 +15,7 @@ struct Practice170GameView: View {
     @State private var showGameOver = false
     @State private var finishTotal: Int? = nil
 
-    private let accent = GameMode.practice170.accentColor
+    private let accent = Theme.accent
 
     /// Per-player override of the setup choice, changed from the switch above the pad.
     @State private var inputOverrides: [Int: InputMode] = [:]
@@ -54,9 +54,10 @@ struct Practice170GameView: View {
         ZStack {
             AmbientBackground()
 
-            VStack(spacing: 16) {
+            VStack(spacing: 12) {
                 GameTopBar(
                     title: "170 Practice",
+                    subtitle: "\(engine.currentPlayer.name)'s turn",
                     accent: accent,
                     canUndo: engine.canUndo,
                     onUndo: { engine.undo() },
@@ -67,48 +68,34 @@ struct Practice170GameView: View {
                     inputLocked: !engine.currentTurnDarts.isEmpty
                 )
 
-                VStack(spacing: 8) {
+                VStack(spacing: 4) {
                     Text("SCORE REMAINING")
                         .font(OcheFont.label(13))
                         .foregroundStyle(Theme.textSecondary)
 
                     Text("\(engine.sharedScore)")
-                        .font(OcheFont.scoreDisplay(56))
-                        .foregroundStyle(engine.sharedScore > 170 ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.scoreCardColor(forRemaining: engine.sharedScore)))
+                        .font(OcheFont.scoreDisplay(84))
+                        .foregroundStyle(Theme.scoreCardColor(forRemaining: engine.sharedScore))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                         .contentTransition(.numericText())
                         .animation(.default, value: engine.sharedScore)
-
-                    Text(engine.currentPlayer.name.uppercased())
-                        .font(OcheFont.label(14))
-                        .foregroundStyle(Theme.textSecondary)
-
-                    if !engine.checkoutSuggestions.isEmpty {
-                        CheckoutSuggestionList(suggestions: engine.checkoutSuggestions, color: Theme.magenta)
-                    }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(Spacing.lg)
-                .cardStyle(cornerRadius: Corner.xl)
 
-                if currentInput == .perDart {
-                    Dartboard(hits: engine.currentTurnDarts)
-                        .frame(maxHeight: 150)
+                if !engine.checkoutSuggestions.isEmpty {
+                    CheckoutSuggestionList(suggestions: engine.checkoutSuggestions, color: Theme.scoreCheckout)
                 }
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(engine.players.indices, id: \.self) { i in
-                            TotalScoreCard(
-                                playerName: engine.players[i].name,
-                                total: engine.roundsFinished(for: i),
-                                isActive: i == engine.currentPlayerIndex,
-                                accent: accent,
-                                subtitle: "Finished"
-                            )
-                            .frame(width: 160)
-                        }
-                    }
-                    .padding(.vertical, 4)
+                PlayerGrid(count: engine.players.count) { i in
+                    TotalScoreCard(
+                        playerName: engine.players[i].name,
+                        total: engine.roundsFinished(for: i),
+                        isActive: i == engine.currentPlayerIndex,
+                        accent: accent,
+                        subtitle: "Finished",
+                        compact: engine.players.count >= PlayerGridLayout.compactThreshold
+                    )
                 }
 
                 if currentInput == .visitTotal {
@@ -148,7 +135,10 @@ struct Practice170GameView: View {
     // MARK: Visit-total entry
 
     private func submitVisit(_ total: Int) {
-        if total == engine.sharedScore {
+        // Only a total that can really end on a double is a finish; anything
+        // else equal to the score (169, say) is played out as a bust.
+        if total == engine.sharedScore,
+           VisitDecomposer.darts(total: total, count: 3, lastMustBeDouble: true) != nil {
             finishTotal = total
         } else {
             playVisit(total)

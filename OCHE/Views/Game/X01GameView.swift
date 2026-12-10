@@ -12,13 +12,12 @@ struct X01GameView: View {
     @State private var flashColor: Color? = nil
     @State private var showSettings = false
     @State private var showGameOver = false
-    @State private var flashDart: Dart? = nil
     @State private var showConfetti = false
     /// Typed-in visit waiting for a follow-up answer (visit-total mode).
     @State private var finishTotal: Int? = nil
     @State private var doublesTotal: Int? = nil
 
-    private let accent = GameMode.standard.accentColor
+    private let accent = Theme.accent
 
     /// Per-player override of the setup choice, changed from the switch above the pad.
     @State private var inputOverrides: [Int: InputMode] = [:]
@@ -59,9 +58,10 @@ struct X01GameView: View {
         ZStack {
             AmbientBackground()
 
-            VStack(spacing: 16) {
+            VStack(spacing: 12) {
                 GameTopBar(
                     title: "\(engine.current.startingScore)",
+                    subtitle: "Double out",
                     accent: accent,
                     canUndo: engine.canUndo,
                     onUndo: { engine.undo() },
@@ -72,37 +72,11 @@ struct X01GameView: View {
                     inputLocked: !engine.currentTurnDarts.isEmpty
                 )
 
-                // All players visible at once, never sideways scrolling.
-                // Up to 4 players share one row (compact cards from 3 players);
-                // 5+ wrap onto a second row so the board and pad keep their room.
-                let columnCount = scoreColumns(for: engine.players.count)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columnCount), spacing: 8) {
-                    ForEach(engine.players.indices, id: \.self) { i in
-                        ScoreCard(
-                            playerName: engine.players[i].name,
-                            remaining: engine.remaining(for: i),
-                            isActive: i == engine.currentPlayerIndex,
-                            accent: accent,
-                            subtitle: averageText(for: i),
-                            compact: engine.players.count >= 3
-                        )
-                    }
+                scoreboard
+
+                if !engine.checkoutSuggestions.isEmpty {
+                    CheckoutSuggestionList(suggestions: engine.checkoutSuggestions, color: Theme.scoreCheckout)
                 }
-
-                HStack(spacing: 12) {
-                    if !engine.checkoutSuggestions.isEmpty {
-                        CheckoutSuggestionList(suggestions: engine.checkoutSuggestions, color: Theme.scoreCheckout)
-                    }
-
-                    Spacer(minLength: 0)
-
-                    if turnTotal > 0 {
-                        Text("+\(turnTotal) THIS TURN")
-                            .font(OcheFont.label(12))
-                            .foregroundStyle(Theme.amber)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
 
                 if currentInput == .visitTotal {
                     Spacer(minLength: 0)
@@ -112,10 +86,6 @@ struct X01GameView: View {
                         onSubmit: submitVisit
                     )
                 } else {
-                    Dartboard(hits: engine.currentTurnDarts, flashDart: flashDart)
-                        .frame(maxHeight: 220)
-                        .padding(.vertical, 4)
-
                     DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
 
                     Spacer(minLength: 0)
@@ -160,20 +130,60 @@ struct X01GameView: View {
         .animation(Motion.settle, value: doublesTotal)
     }
 
-    private func scoreColumns(for count: Int) -> Int {
-        switch count {
-        case ...4: return max(count, 1)
-        default: return 3
+    /// Everyone's score, all visible at once: two cards side by side, a
+    /// table for 3 or 4 players, and a grid of small cards from 5.
+    @ViewBuilder
+    private var scoreboard: some View {
+        if (3...4).contains(engine.players.count), PlayerGridLayout.hasTallScreen {
+            PlayerTable(rows: engine.players.indices.map { i in
+                let isActive = i == engine.currentPlayerIndex
+                return PlayerTable.Row(
+                    name: engine.players[i].name,
+                    note: statusText(for: i, short: !isActive),
+                    value: engine.remaining(for: i),
+                    isActive: isActive,
+                    isFinish: CheckoutTable.isCheckoutPossible(engine.remaining(for: i))
+                )
+            })
+        } else {
+            PlayerGrid(count: engine.players.count) { i in
+                let compact = engine.players.count >= PlayerGridLayout.compactThreshold
+                ScoreCard(
+                    playerName: engine.players[i].name,
+                    remaining: engine.remaining(for: i),
+                    isActive: i == engine.currentPlayerIndex,
+                    accent: accent,
+                    subtitle: statusText(for: i, short: compact),
+                    compact: compact
+                )
+            }
         }
     }
 
-    /// Running 3-dart average for a player, shown under their score once they
-    /// have thrown (points scored so far over darts thrown).
-    private func averageText(for index: Int) -> String? {
+    /// Line next to a player's score: what they have this turn (or their last
+    /// finished visit) and running 3-dart average, e.g. "Last 60 · Avg 45.2".
+    /// `short` leaves only the average.
+    private func statusText(for index: Int, short: Bool) -> String {
         let darts = engine.dartLog.filter { $0.playerIndex == index }.count
-        guard darts > 0 else { return nil }
+        guard darts > 0 else { return "No darts yet" }
         let scored = engine.current.startingScore - engine.remaining(for: index)
-        return String(format: "avg %.1f", Double(scored) / Double(darts) * 3)
+        let average = String(format: "Avg %.1f", Double(scored) / Double(darts) * 3)
+        if short { return average }
+        if index == engine.currentPlayerIndex, turnTotal > 0 {
+            return "+\(turnTotal) · \(average)"
+        }
+        guard let last = lastVisitText(for: index) else { return average }
+        return "\(last) · \(average)"
+    }
+
+    /// The player's most recent completed visit ("Last 60", "Bust").
+    private func lastVisitText(for index: Int) -> String? {
+        let done = engine.current.turnsCompleted[index]
+        guard let turn = engine.dartLog
+            .groupedByTurn(playerIndex: index)
+            .last(where: { $0.turnIndex < done }) else { return nil }
+        if turn.darts.contains(where: { $0.isBust }) { return "Bust" }
+        return "Last \(turn.darts.reduce(0) { $0 + $1.dart.points })"
     }
 
     // MARK: Visit-total entry
@@ -198,18 +208,38 @@ struct X01GameView: View {
             HapticManager.shared.bust()
             SoundManager.shared.play(.bust)
             SpeechCaller.shared.callBust()
+            callRequirement()
         case .checkout:
             popup = .gameOver(winner: playerName)
             flashColor = Theme.scoreCheckout
             HapticManager.shared.checkout()
             SoundManager.shared.play(.checkout)
-            SpeechCaller.shared.callGameShot(playerName)
+            SpeechCaller.shared.callGameShot()
             withAnimation { showConfetti = true }
+            showGameOverSoon()
         case .turnComplete, .normal:
             popup = .turnDone(next: engine.currentPlayer.name)
             HapticManager.shared.turnAdvance()
             SoundManager.shared.play(.turnAdvance)
             SpeechCaller.shared.callVisit(total)
+            callRequirement()
+        }
+    }
+
+    /// Calls out the next player's finish when they are on one.
+    private func callRequirement() {
+        guard !engine.isGameOver else { return }
+        let remaining = engine.remaining(for: engine.currentPlayerIndex)
+        if CheckoutTable.isCheckoutPossible(remaining) {
+            SpeechCaller.shared.callRequire(remaining)
+        }
+    }
+
+    /// Opens the end screen after the checkout popup has had a moment, unless
+    /// the finish was undone in the meantime.
+    private func showGameOverSoon() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            if engine.isGameOver { showGameOver = true } else { showConfetti = false }
         }
     }
 
@@ -231,7 +261,6 @@ struct X01GameView: View {
         let playerName = engine.currentPlayer.name
         let visitTotal = turnTotal + dart.points
         let outcome = engine.throwDart(dart)
-        flashDart = dart
 
         switch outcome {
         case .bust:
@@ -240,23 +269,23 @@ struct X01GameView: View {
             HapticManager.shared.bust()
             SoundManager.shared.play(.bust)
             SpeechCaller.shared.callBust()
+            callRequirement()
 
         case .checkout:
             popup = .gameOver(winner: playerName)
             flashColor = Theme.scoreCheckout
             HapticManager.shared.checkout()
             SoundManager.shared.play(.checkout)
-            SpeechCaller.shared.callGameShot(playerName)
+            SpeechCaller.shared.callGameShot()
             withAnimation { showConfetti = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                showGameOver = true
-            }
+            showGameOverSoon()
 
         case .turnComplete:
             popup = .turnDone(next: engine.currentPlayer.name)
             HapticManager.shared.turnAdvance()
             SoundManager.shared.play(.turnAdvance)
             SpeechCaller.shared.callVisit(visitTotal)
+            callRequirement()
 
         case .normal:
             if dart.multiplier != .single || dart.isBull {

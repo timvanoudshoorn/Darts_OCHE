@@ -107,4 +107,11 @@ enum CheckoutTable {
     static func isCheckoutPossible(_ remaining: Int) -> Bool {
         suggestion(for: remaining) != nil
     }
+
+    /// Whether `remaining` can be finished with one dart (a double, or 50 on
+    /// the bull). A dart thrown from such a score is a "dart at a double",
+    /// the usual basis for checkout percentage.
+    static func isOneDartFinish(_ remaining: Int) -> Bool {
+        remaining == 50 || (remaining >= 2 && remaining <= 40 && remaining % 2 == 0)
+    }
 }

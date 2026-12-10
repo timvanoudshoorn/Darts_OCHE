@@ -13,9 +13,11 @@ struct CountUpState: Codable, Equatable {
     var turnsCompleted: [Int]
 
     var dartLog: [DartLogEntry] = []
+    /// Highest total, or nil when the top score is shared (a draw).
     var winnerIndex: Int? = nil
+    var isFinished: Bool = false
 
-    var isGameOver: Bool { winnerIndex != nil }
+    var isGameOver: Bool { isFinished }
 
     init(players: [GamePlayer], totalRounds: Int) {
         self.players = players
@@ -74,7 +76,9 @@ final class CountUpEngine: GameEngineBase<CountUpState> {
                 state.currentPlayerIndex = 0
                 if state.currentRound >= state.totalRounds {
                     let best = state.scores.max() ?? 0
-                    state.winnerIndex = state.scores.firstIndex(of: best)
+                    let leaders = state.scores.indices.filter { state.scores[$0] == best }
+                    state.winnerIndex = leaders.count == 1 ? leaders[0] : nil
+                    state.isFinished = true
                     gameEnded = true
                 }
             } else {

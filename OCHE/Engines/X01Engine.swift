@@ -90,7 +90,7 @@ final class X01Engine: GameEngineBase<X01State> {
                 turnIndex: state.turnsCompleted[playerIndex],
                 dart: dart,
                 isBust: isBust,
-                isCheckoutAttempt: attemptOverride?[min(state.currentTurnDarts.count, 2)] ?? CheckoutTable.isCheckoutPossible(remainingBefore),
+                isCheckoutAttempt: attemptOverride?[min(state.currentTurnDarts.count, 2)] ?? CheckoutTable.isOneDartFinish(remainingBefore),
                 isCheckoutHit: !isBust && newRemaining == 0
             )
 
@@ -132,7 +132,9 @@ final class X01Engine: GameEngineBase<X01State> {
         guard VisitDecomposer.isPossible(total: total) else { return .invalid }
         if total == remaining {
             // Misses can stand in for unused darts, so three darts covers 1-3.
-            return VisitDecomposer.darts(total: total, count: 3, lastMustBeDouble: true) == nil ? .invalid : .finish
+            // A total that reaches zero but cannot end on a double (159, say)
+            // is a bust, not a typo.
+            return VisitDecomposer.darts(total: total, count: 3, lastMustBeDouble: true) == nil ? .bust : .finish
         }
         if total > remaining || remaining - total == 1 { return .bust }
         return .normal(askDoubles: CheckoutTable.isCheckoutPossible(remaining))

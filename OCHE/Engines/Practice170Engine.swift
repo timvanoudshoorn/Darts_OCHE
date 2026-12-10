@@ -81,7 +81,7 @@ final class Practice170Engine: GameEngineBase<Practice170State> {
             state.dartLog.append(DartLogEntry(
                 playerIndex: p, turnIndex: state.turnsCompleted[p], dart: dart,
                 isBust: isBust,
-                isCheckoutAttempt: CheckoutTable.isCheckoutPossible(before),
+                isCheckoutAttempt: CheckoutTable.isOneDartFinish(before),
                 isCheckoutHit: !isBust && newRemaining == 0
             ))
 
@@ -97,7 +97,8 @@ final class Practice170Engine: GameEngineBase<Practice170State> {
                 state.sharedScore = newRemaining
             }
 
-            if state.currentTurnDarts.count >= 3 {
+            // A bust ends the turn at once, like in a real match.
+            if isBust || state.currentTurnDarts.count >= 3 {
                 if outcome == .normal { outcome = .turnComplete }
                 state.turnsCompleted[p] += 1
                 state.currentTurnDarts = []
@@ -116,7 +117,8 @@ final class Practice170Engine: GameEngineBase<Practice170State> {
         let before = current.sharedScore
         guard VisitDecomposer.isPossible(total: total) else { return .normal }
         var darts: [Dart]?
-        if total == before, let finish = VisitDecomposer.darts(total: total, count: dartsUsed, lastMustBeDouble: true) {
+        if total == before, let finish = VisitDecomposer.darts(total: total, count: dartsUsed, lastMustBeDouble: true)
+            ?? VisitDecomposer.darts(total: total, count: 3, lastMustBeDouble: true) {
             darts = finish.count < 3 ? finish + Array(repeating: Dart.miss, count: 3 - finish.count) : finish
         } else if total >= before || before - total == 1 {
             darts = VisitDecomposer.darts(total: total, count: 3, accept: { seq in
@@ -136,11 +138,9 @@ final class Practice170Engine: GameEngineBase<Practice170State> {
         batch {
             for dart in sequence {
                 let o = throwDart(dart)
-                if o != .normal { last = o }
-                if o == .bust { break }
+                if o != .normal, last != .checkout { last = o }   // keep a finish visible
+                if o == .bust { break }   // the bust already ended the turn
             }
-            // A bust does not end the turn here, so fill it with misses.
-            while !current.currentTurnDarts.isEmpty { throwDart(Dart.miss) }
         }
         return last
     }

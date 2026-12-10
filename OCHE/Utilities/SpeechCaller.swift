@@ -24,15 +24,22 @@ final class SpeechCaller {
 
     func callBust() { speak("Bust") }
 
-    func callGameShot(_ winner: String) {
-        speak("Game shot, \(winner)", rate: 0.46, pitch: 1.05)
+    /// The caller never speaks player names: every line is a fixed phrase,
+    /// so it can later be swapped for recorded audio.
+    func callGameShot() {
+        speak("Game shot, and the match", rate: 0.46, pitch: 1.05)
     }
 
-    func callNextPlayer(_ name: String) { speak(name) }
+    /// "You require 40": said when a player steps up with a finish on.
+    /// No name on purpose: fixed phrases can later be swapped for recorded
+    /// audio without speaking names. Queued after the visit call.
+    func callRequire(_ remaining: Int) {
+        speak("You require \(remaining)", interrupt: false)
+    }
 
-    private func speak(_ text: String, rate: Float = 0.5, pitch: Float = 1.0) {
+    private func speak(_ text: String, rate: Float = 0.5, pitch: Float = 1.0, interrupt: Bool = true) {
         guard isEnabled else { return }
-        if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
+        if interrupt, synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = AVSpeechSynthesisVoice(language: "en-GB")
         utterance.rate = rate

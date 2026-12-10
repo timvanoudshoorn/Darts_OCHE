@@ -3,11 +3,81 @@
 Newest first. Swift edits cannot be built on the Windows dev machine: every item
 marked (unbuilt) must be built and tested on a Mac (Cmd+U) before release.
 
+## Paused: full app review (2026-12-10), resume here
+Request: review the whole app (logic, user security/privacy, everything) and
+improve it. All changes below are local only: NOT committed, NOT pushed.
+Last successful CI build: ae1c6f2 (before this review).
+
+Done, uncommitted (unbuilt):
+- [x] X01: typed-in checkout now opens the game-over screen (was stuck)
+- [x] X01: typed total equal to score but not finishable (159) = bust, not invalid
+- [x] Checkout % now counts darts at a double (score <= 40 even, or 50), X01 + 170
+- [x] 170 drill: bust ends the turn; typed finish falls back to 3 darts; checkout not overwritten
+- [x] 170 drill: only ask "how many darts" when the total can really finish
+- [x] Killer: knocking yourself out ends your turn; winner name from engine;
+      "Going Live!" popup only when really live, else "Hit, N more to go live"
+- [x] Around the Clock: doubles/triples can no longer skip the bull; reverse ends on bull
+- [x] Count-Up / Halve-It: shared top score is a draw (winnerIndex nil, isFinished flag);
+      GameOverView shows DRAW
+- [x] All game screens: undo during the 1.5s end delay no longer opens game over
+- [x] No more sideways-scrolling players: new PlayerGrid (Views/Game/PlayerGrid.swift)
+      used in X01, Around the Clock, Count-Up, Halve-It, 170; compact cards from 3 players
+- [x] Lifetime stats: only 301/501 darts count for averages/180s/checkouts; solo games
+      are no win; profiles matched case/space-insensitively; "Player N" guests not saved
+- [x] Stats chart only uses 301/501 matches
+- [x] New Models/PlayerName.swift: clean names (trim, no control chars, max 20),
+      duplicates become "Tim 2", empty seats "Player N"
+- [x] Setup: empty name fields with placeholder; bounds-checked name binding (crash fix)
+- [x] Privacy: Resources/PrivacyInfo.xcprivacy (no tracking, UserDefaults CA92.1)
+- [x] Settings: "Delete All Stats and Players" with confirmation; 44pt close button
+- [x] Throw for bull: real tap spots in results, winner colour bug fixed,
+      "Closest" / "N% out" label, back button no longer hidden
+- [x] Screen flash cleared even when flashes are off; pulse respects Reduce Motion
+- [x] New OCHETests/RuleFixesTests.swift covering the fixes above
+
+- [x] Halve-It: crash when the first player scores in round 1 (read round -1)
+- [x] Halve-It: crash after the last round (target read past the end)
+- [x] Draw popup in Count-Up / Halve-It instead of " wins!" with an empty name
+- [x] Around the Clock: removed dead code
+- [x] CI: separate unit-test job in build-ipa.yml (simulator)
+- [x] Stats chart title says 301 / 501; build number 14
+- [x] Large text (Dynamic Type), code review only: new DesignSystem/DynamicType.swift
+      (FitOrScroll, symbolFont, scaledSquare). Tim chose to cap the whole app at
+      xxxLarge (largest standard size; accessibility sizes looked ugly). Home,
+      GameOver, Stats, Settings scroll only when text does not fit; icons in
+      controls scale; fixed boxes (pad keys, dart chips, hint, discs, win ring)
+      no longer clip
+- [x] Throw for bull: results list scrolls (8 players did not fit, any text size)
+- Colour concerns dropped (Tim: "dat is prima")
+- [x] QOL: screen stays awake during a match (GameRouterView)
+- [x] QOL: Play Again lets the next player start (GameLaunchConfig.rotatedStarter)
+- [x] QOL: setup remembers last players/options/bull-throw per mode (Utilities/SetupMemory.swift,
+      cleared by Delete All Data); bull throw skipped for 1 player
+- [x] QOL: known players as one-tap chips in setup (Views/Components/FlowLayout.swift)
+- [x] QOL: X01 card shows "Last 60 · Avg 45.2" (avg only on compact cards)
+- [x] QOL: caller never speaks names (fixed phrases only). "You require 40" when a finish is on (queued after the visit call); checkout is "Game shot, and the match"
+- Idea for later: resume a match after the app was closed (engine states are Codable)
+
+Next steps:
+- [ ] Ask Tim before committing/pushing; then read the CI build + test results
+      and fix compile errors or failing tests
+
+## Lime redesign (2026-12-10), not built yet
+Design chosen by the owner: canvas "OCHE: lime" and `design-mockups/lime-screens.html`.
+Done in code, only syntax-checked (`swiftc -parse`), never compiled or run:
+- Accent is lime `#C8F53C`; green = double/finish, red = triple.
+- Home: rematch card, mode tiles, Stats tile.
+- Game screens: no dartboard any more; new score cards, player table for 3-4 players,
+  checkout bar, one-block keypad (1-20, then 25 / BULL / MISS).
+- Game over: big winner name, average bars. Stats: one dashboard plus "All matches".
+- Setup, throw for bull, match detail and settings only got the new colour.
+Next: push for a CI build (ask first), fix compile errors, check on the phone,
+especially on a small screen.
+
 ## Open
-- [ ] Split brand colour from Standard-mode orange (one colour, one meaning)
 - [ ] Fixed 11pt icon fonts in KillerGameView / NumberPad -> scale with Dynamic Type
 - [ ] ModeCard: clipShape cuts off the card shadow
-- [ ] Check game screens at the largest Dynamic Type sizes (needs simulator)
+- [ ] Check large text on a real iPhone/simulator (code review done)
 - [ ] Build + run unit tests on a Mac
 
 ## Done

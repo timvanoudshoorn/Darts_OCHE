@@ -5,7 +5,7 @@ enum PlayerPreferences {
     private static let key = "player.preferredInput"
 
     private static func normalized(_ name: String) -> String {
-        name.trimmingCharacters(in: .whitespaces).lowercased()
+        PlayerName.key(name)
     }
 
     private static func load() -> [String: String] {
@@ -15,6 +15,11 @@ enum PlayerPreferences {
     /// How this player likes to enter scores, if they ever chose.
     static func inputMode(for name: String) -> InputMode? {
         load()[normalized(name)].flatMap(InputMode.init(rawValue:))
+    }
+
+    /// Forgets every player's preferences (part of "Delete All Data").
+    static func removeAll() {
+        UserDefaults.standard.removeObject(forKey: key)
     }
 
     static func setInputMode(_ mode: InputMode, for name: String) {

@@ -12,7 +12,7 @@ struct AroundClockGameView: View {
     @State private var showSettings = false
     @State private var showGameOver = false
 
-    private let accent = GameMode.aroundTheClock.accentColor
+    private let accent = Theme.accent
 
     var body: some View {
         Group {
@@ -35,9 +35,10 @@ struct AroundClockGameView: View {
         ZStack {
             AmbientBackground()
 
-            VStack(spacing: 16) {
+            VStack(spacing: 12) {
                 GameTopBar(
                     title: "Around the Clock",
+                    subtitle: "\(engine.currentPlayer.name)'s turn",
                     accent: accent,
                     canUndo: engine.canUndo,
                     onUndo: { engine.undo() },
@@ -45,34 +46,26 @@ struct AroundClockGameView: View {
                     onQuit: { dismiss() }
                 )
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(engine.players.indices, id: \.self) { i in
-                            ProgressCard(
-                                playerName: engine.players[i].name,
-                                targetLabel: shortTargetLabel(for: i),
-                                progress: engine.progress[i],
-                                total: engine.sequence.count,
-                                isActive: i == engine.currentPlayerIndex,
-                                accent: accent
-                            )
-                            .frame(width: 180)
-                        }
-                    }
-                    .padding(.vertical, 4)
+                progressCards
+
+                Spacer(minLength: 0)
+
+                VStack(spacing: 0) {
+                    Text("TARGET")
+                        .font(OcheFont.label(13))
+                        .tracking(1)
+                        .foregroundStyle(Theme.textSecondary)
+                    Text(shortTargetLabel(for: engine.currentPlayerIndex))
+                        .font(OcheFont.scoreDisplay(120))
+                        .foregroundStyle(accent)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.4)
+                        .shadow(color: accent.opacity(0.35), radius: 22)
+                        .contentTransition(.numericText())
                 }
+                .accessibilityElement(children: .combine)
 
-                Text(statusLabel)
-                    .font(OcheFont.heading(20))
-                    .foregroundStyle(Theme.accentGradient)
-
-                Dartboard(
-                    hits: engine.currentTurnDarts,
-                    completedSegments: completedSegments,
-                    targetSegment: engine.currentTarget(for: engine.currentPlayerIndex)
-                )
-                .frame(maxHeight: 220)
-                .padding(.vertical, 4)
+                Spacer(minLength: 0)
 
                 DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
 
@@ -96,27 +89,35 @@ struct AroundClockGameView: View {
         return "Finished!"
     }
 
+    /// One full-width card per player for one or two players, a grid after that.
+    @ViewBuilder
+    private var progressCards: some View {
+        if engine.players.count <= 2 {
+            VStack(spacing: 8) {
+                ForEach(engine.players.indices, id: \.self) { i in progressCard(i, compact: false) }
+            }
+        } else {
+            PlayerGrid(count: engine.players.count) { i in progressCard(i, compact: true) }
+        }
+    }
+
+    private func progressCard(_ i: Int, compact: Bool) -> some View {
+        ProgressCard(
+            playerName: engine.players[i].name,
+            targetLabel: shortTargetLabel(for: i),
+            progress: engine.progress[i],
+            total: engine.sequence.count,
+            isActive: i == engine.currentPlayerIndex,
+            accent: accent,
+            compact: compact
+        )
+    }
+
     private func shortTargetLabel(for player: Int) -> String {
         if let target = engine.currentTarget(for: player) {
             return target == 25 ? "BULL" : "\(target)"
         }
         return "DONE"
-    }
-
-    /// "Aim for: [number]" / "Aim for: BULL" status text for the active player.
-    private var statusLabel: String {
-        if let target = engine.currentTarget(for: engine.currentPlayerIndex) {
-            return target == 25 ? "AIM FOR: BULL" : "AIM FOR: \(target)"
-        }
-        return "FINISHED!"
-    }
-
-    /// Segments the active player has already completed, for the dartboard overlay.
-    private var completedSegments: Set<Int> {
-        let p = engine.currentPlayerIndex
-        let done = engine.progress[p]
-        guard done > 0 else { return [] }
-        return Set(engine.sequence[0..<done])
     }
 
     /// Always exactly 4 buttons: Single/Double/Triple of the *current target*
@@ -162,22 +163,6 @@ struct AroundClockGameView: View {
         }
     }
 
-    private func targetButton(_ target: Int, _ mult: Multiplier) -> some View {
-        let dart = Dart(value: target, multiplier: mult)
-        return NumberPadButton(dart: dart, state: cellState(dart), accent: accent) {
-            handleThrow(dart)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func bullButton(_ mult: Multiplier, label: String) -> some View {
-        let dart = Dart(value: 25, multiplier: mult)
-        return NumberPadButton(dart: dart, state: cellState(dart), accent: accent, customLabel: label) {
-            handleThrow(dart)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
     private func cellState(_ dart: Dart) -> NumberPadCellState {
         engine.isOnTarget(dart) ? .target : .normal
     }
@@ -195,15 +180,13 @@ struct AroundClockGameView: View {
             HapticManager.shared.checkout()
             SoundManager.shared.play(.checkout)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                showGameOver = true
+                if engine.isGameOver { showGameOver = true }
             }
         } else if wasOnTarget {
             popup = PopupEvent(title: dart.fullLabel, subtitle: "Nice hit!", icon: "checkmark.circle.fill", kind: .success, color: accent)
             HapticManager.shared.bigHit()
             SoundManager.shared.play(.doubleHit)
-            if engine.currentPlayerIndex != previousPlayerIndex {
-                // Turn ended on the same dart that hit — let the hit popup show.
-            }
+            // If this hit also ended the turn, the hit popup wins over "Turn Done".
         } else if engine.currentPlayerIndex != previousPlayerIndex {
             popup = .turnDone(next: engine.currentPlayer.name)
             HapticManager.shared.turnAdvance()
@@ -215,7 +198,7 @@ struct AroundClockGameView: View {
     }
 }
 
-/// Generic "progress toward a target" score card, used by Around the Clock.
+/// Progress toward the end of the sequence for one player.
 struct ProgressCard: View {
     var playerName: String
     var targetLabel: String
@@ -223,35 +206,37 @@ struct ProgressCard: View {
     var total: Int
     var isActive: Bool
     var accent: Color
+    var compact: Bool = false
 
     var body: some View {
-        VStack(spacing: 6) {
-            HStack {
-                Circle()
-                    .fill(isActive ? accent : Theme.textTertiary)
-                    .frame(width: 8, height: 8)
-                Text(playerName.uppercased())
-                    .font(OcheFont.label(14))
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
+                Text(playerName)
+                    .font(OcheFont.bodyBold(compact ? 13 : 15))
                     .foregroundStyle(isActive ? Theme.textPrimary : Theme.textSecondary)
-                Spacer()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Spacer(minLength: 0)
+                Text(targetLabel)
+                    .font(OcheFont.scoreDisplay(compact ? 20 : 28))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
 
-            Text(targetLabel)
-                .font(OcheFont.scoreDisplay(isActive ? 40 : 30))
-                .foregroundStyle(accent)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-
             ProgressView(value: Double(progress), total: Double(total))
-                .tint(accent)
+                .tint(isActive ? accent : Color.white.opacity(0.35))
 
             Text("\(progress) / \(total)")
                 .font(OcheFont.body(12))
                 .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
         }
-        .padding(Spacing.lg)
+        .padding(.horizontal, compact ? 8 : 16)
+        .padding(.vertical, compact ? 8 : 10)
         .frame(maxWidth: .infinity)
         .cardStyle(cornerRadius: Corner.xl, isHighlighted: isActive, highlightColor: accent)
-        .shadow(color: isActive ? accent.opacity(0.25) : .clear, radius: 16)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(playerName), target \(targetLabel), \(progress) of \(total)\(isActive ? ", throwing" : "")")
     }
 }

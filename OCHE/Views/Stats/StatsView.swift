@@ -1,9 +1,8 @@
 import SwiftUI
 import SwiftData
-import Charts
 
-/// Stats & history screen: lifetime aggregates per player plus a chart of
-/// 3-dart averages over recent matches.
+/// Stats & history screen: one dashboard per player (win rate, recent 3-dart
+/// averages, lifetime numbers) and the list of past matches behind a button.
 struct StatsView: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -14,12 +13,6 @@ struct StatsView: View {
     private var matches: [MatchRecord]
 
     @State private var selectedPlayer: String? = nil
-    @State private var tab: StatsTab = .overview
-
-    private enum StatsTab: String, CaseIterable, Identifiable {
-        case overview = "Overview", trend = "Trend", matches = "Matches"
-        var id: String { rawValue }
-    }
 
     var body: some View {
         // Presented as a sheet from HomeView (a separate presentation context
@@ -30,47 +23,7 @@ struct StatsView: View {
         ZStack {
             AmbientBackground()
 
-            // One screen: header, player picker, tabs, then only the chosen
-            // tab's content. Only the match list can scroll, inside its tab.
-            VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text("STATS")
-                        .font(OcheFont.heading(32))
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(Theme.textSecondary)
-                            .frame(width: 44, height: 44)
-                            .background(Circle().fill(Theme.surface))
-                            .overlay(Circle().strokeBorder(Theme.stroke))
-                    }
-                    .accessibilityLabel("Close stats")
-                }
-
-                if profiles.isEmpty {
-                    emptyState
-                    Spacer(minLength: 0)
-                } else {
-                    playerPicker
-                    tabBar
-
-                    if let name = selectedPlayer, let profile = profiles.first(where: { $0.name == name }) {
-                        switch tab {
-                        case .overview: lifetimeCard(profile)
-                        case .trend: averageChart(for: name)
-                        case .matches: recentMatchesSection
-                        }
-                    }
-                    if tab != .matches { Spacer(minLength: 0) }
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-            .padding(.bottom, 16)
+            ScrollView { page }
         }
         .onAppear {
             if selectedPlayer == nil {
@@ -80,22 +33,55 @@ struct StatsView: View {
         }
     }
 
-    private var tabBar: some View {
-        HStack(spacing: 8) {
-            ForEach(StatsTab.allCases) { t in
-                let on = tab == t
-                Button { tab = t } label: {
-                    Text(t.rawValue.uppercased())
-                        .font(OcheFont.bodyBold(13))
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(RoundedRectangle(cornerRadius: Corner.md).fill(on ? Theme.cyan.opacity(0.16) : Theme.surface))
-                        .overlay(RoundedRectangle(cornerRadius: Corner.md).strokeBorder(on ? Theme.cyan : Theme.stroke, lineWidth: on ? 1.5 : 1))
-                        .foregroundStyle(on ? Theme.textPrimary : Theme.textSecondary)
+    /// Header, player picker and the chosen player's dashboard.
+    private var page: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("STATS")
+                    .font(OcheFont.heading(32))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .symbolFont(15, weight: .bold)
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(Theme.surface))
+                        .overlay(Circle().strokeBorder(Theme.stroke))
+                }
+                .accessibilityLabel("Close stats")
+            }
+
+            if profiles.isEmpty {
+                emptyState
+            } else {
+                playerPicker
+
+                if let name = selectedPlayer, let profile = profiles.first(where: { $0.name == name }) {
+                    winCard(profile)
+                    averageChart(for: profile)
+                    statGrid(profile)
+                }
+            }
+
+            // Matches are saved even when nobody entered a name, so this
+            // does not depend on there being profiles.
+            if !matches.isEmpty {
+                NavigationLink(destination: matchList) {
+                    Text("All matches")
+                        .font(OcheFont.heading(19))
+                        .foregroundStyle(Theme.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .cardStyle(cornerRadius: Corner.lg)
                 }
                 .buttonStyle(SquashButtonStyle())
-                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 16)
     }
 
     // MARK: Empty state
@@ -119,27 +105,19 @@ struct StatsView: View {
 
     private var playerPicker: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 ForEach(profiles, id: \.id) { profile in
                     let isSelected = profile.name == selectedPlayer
                     Button {
                         selectedPlayer = profile.name
                     } label: {
-                        HStack(spacing: 8) {
-                            Text(String(profile.name.prefix(1)).uppercased())
-                                .font(OcheFont.heading(14))
-                                .foregroundStyle(isSelected ? Theme.background : Theme.textSecondary)
-                                .frame(width: 26, height: 26)
-                                .background(Circle().fill(isSelected ? Theme.cyan : Theme.surfaceElevated))
-                            Text(profile.name.uppercased())
-                                .font(OcheFont.bodyBold(14))
-                        }
-                        .padding(.leading, 8)
-                        .padding(.trailing, Spacing.lg)
-                        .frame(minHeight: 44)
-                        .background(Capsule().fill(isSelected ? Theme.cyan.opacity(0.16) : Theme.surface))
-                        .overlay(Capsule().strokeBorder(isSelected ? Theme.cyan : Theme.stroke, lineWidth: isSelected ? 1.5 : 1))
-                        .foregroundStyle(isSelected ? Theme.textPrimary : Theme.textSecondary)
+                        Text(profile.name)
+                            .font(OcheFont.bodyBold(15))
+                            .padding(.horizontal, Spacing.lg)
+                            .frame(minHeight: 44)
+                            .background(Capsule().fill(isSelected ? Theme.accent : Theme.surface))
+                            .overlay(Capsule().strokeBorder(isSelected ? Color.clear : Theme.stroke, lineWidth: 1))
+                            .foregroundStyle(isSelected ? Theme.onAccent : Theme.textPrimary)
                     }
                     .buttonStyle(SquashButtonStyle())
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -148,196 +126,149 @@ struct StatsView: View {
         }
     }
 
-    // MARK: Lifetime card
+    // MARK: Win rate
 
-    private func lifetimeCard(_ profile: PlayerProfile) -> some View {
-        let winRate: Double = profile.totalMatchesPlayed > 0
-            ? Double(profile.totalMatchesWon) / Double(profile.totalMatchesPlayed) : 0
+    private func winCard(_ profile: PlayerProfile) -> some View {
+        let played = profile.totalMatchesPlayed
+        let won = profile.totalMatchesWon
+        let rate: Double = played > 0 ? Double(won) / Double(played) : 0
 
-        return VStack(spacing: 16) {
-            // Hero: the number a darts player cares about most, plus win ring.
-            HStack(spacing: 18) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("3-DART AVERAGE")
-                        .font(OcheFont.label(12))
-                        .foregroundStyle(Theme.textTertiary)
-                    Text(String(format: "%.1f", profile.lifetimeThreeDartAverage))
-                        .font(OcheFont.scoreDisplay(64))
-                        .foregroundStyle(Theme.textPrimary)
-                    Text("Best \(String(format: "%.1f", profile.bestThreeDartAverage))")
-                        .font(OcheFont.bodyBold(13))
-                        .foregroundStyle(Theme.cyan)
-                }
-                Spacer(minLength: 0)
-                winRing(rate: winRate, played: profile.totalMatchesPlayed)
-            }
-            .accessibilityElement(children: .combine)
-
-            Divider().overlay(Theme.stroke)
-
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-                statTile("MATCHES", "\(profile.totalMatchesPlayed)")
-                statTile("WINS", "\(profile.totalMatchesWon)")
-                statTile("BEST CHECKOUT", profile.bestCheckoutPoints > 0 ? "\(profile.bestCheckoutPoints)" : "—")
-                statTile("FIRST 9 AVG", String(format: "%.1f", profile.lifetimeFirstNineAverage))
-                statTile("CHECKOUT %", profile.totalCheckoutAttempts > 0 ? String(format: "%.0f%%", profile.lifetimeCheckoutPercentage) : "—")
-                statTile("BEST LEG", profile.bestLegDarts > 0 ? "\(profile.bestLegDarts) darts" : "—")
-            }
-
-            HStack(spacing: 8) {
-                scoreChip("100+", profile.total100Plus, Theme.amber)
-                scoreChip("140+", profile.total140Plus, Theme.cyan)
-                scoreChip("180", profile.total180s, Theme.green)
-            }
-        }
-        .padding(Spacing.lg)
-        .cardStyle(cornerRadius: Corner.xl)
-    }
-
-    private func winRing(rate: Double, played: Int) -> some View {
-        ZStack {
-            Circle().stroke(Theme.surfaceElevated, lineWidth: 9)
-            Circle()
-                .trim(from: 0, to: rate)
-                .stroke(Theme.green, style: StrokeStyle(lineWidth: 9, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            VStack(spacing: 0) {
+        return HStack(spacing: Spacing.lg) {
+            ZStack {
+                Circle().stroke(Color.white.opacity(0.08), lineWidth: 9)
+                Circle()
+                    .trim(from: 0, to: rate)
+                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
                 Text(played > 0 ? String(format: "%.0f%%", rate * 100) : "—")
                     .font(OcheFont.heading(22))
                     .foregroundStyle(Theme.textPrimary)
-                Text("WIN RATE")
-                    .font(OcheFont.label(11))
-                    .foregroundStyle(Theme.textTertiary)
             }
+            .scaledSquare(88, relativeTo: .title3)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(won) of \(played) won")
+                    .font(OcheFont.heading(26))
+                    .foregroundStyle(Theme.textPrimary)
+                Text("\(played) played")
+                    .font(OcheFont.body(14))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            Spacer(minLength: 0)
         }
-        .frame(width: 96, height: 96)
+        .padding(Spacing.lg)
+        .cardStyle(cornerRadius: Corner.xxl)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Win rate")
-        .accessibilityValue(played > 0 ? String(format: "%.0f percent", rate * 100) : "No matches")
+        .accessibilityLabel("\(won) of \(played) matches won")
+    }
+
+    // MARK: Lifetime numbers
+
+    private func statGrid(_ profile: PlayerProfile) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+            statTile("180s", "\(profile.total180s)")
+            statTile("Best checkout", profile.bestCheckoutPoints > 0 ? "\(profile.bestCheckoutPoints)" : "—")
+            statTile("Checkout rate", profile.totalCheckoutAttempts > 0 ? String(format: "%.0f%%", profile.lifetimeCheckoutPercentage) : "—")
+            statTile("140+", "\(profile.total140Plus)")
+            statTile("100+", "\(profile.total100Plus)")
+            statTile("Best leg", profile.bestLegDarts > 0 ? "\(profile.bestLegDarts) darts" : "—")
+            statTile("First 9 avg", String(format: "%.1f", profile.lifetimeFirstNineAverage))
+            statTile("Best average", String(format: "%.1f", profile.bestThreeDartAverage))
+            statTile("Matches", "\(profile.totalMatchesPlayed)")
+        }
     }
 
     private func statTile(_ label: String, _ value: String) -> some View {
-        VStack(spacing: 2) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(value)
-                .font(OcheFont.heading(20))
+                .font(OcheFont.heading(24))
                 .foregroundStyle(Theme.textPrimary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.6)
             Text(label)
-                .font(OcheFont.label(11))
-                .foregroundStyle(Theme.textTertiary)
+                .font(OcheFont.body(12))
+                .foregroundStyle(Theme.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: Corner.md).fill(Theme.surfaceElevated.opacity(0.6)))
-        .accessibilityElement(children: .combine)
-    }
-
-    private func scoreChip(_ title: String, _ count: Int, _ color: Color) -> some View {
-        HStack(spacing: 6) {
-            Text("\(count)")
-                .font(OcheFont.heading(18))
-                .foregroundStyle(color)
-            Text("× \(title)")
-                .font(OcheFont.bodyBold(13))
-                .foregroundStyle(Theme.textSecondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .background(Capsule().fill(color.opacity(0.12)))
-        .overlay(Capsule().strokeBorder(color.opacity(0.35), lineWidth: 1))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .cardStyle(cornerRadius: Corner.lg)
         .accessibilityElement(children: .combine)
     }
 
     // MARK: Average chart
 
-    private struct AveragePoint: Identifiable {
-        let id: UUID
-        let date: Date
-        let average: Double
-    }
-
-    private func averagePoints(for playerName: String) -> [AveragePoint] {
-        matches
+    /// The player's 3-dart averages in their last 12 matches, oldest first.
+    private func recentAverages(for playerName: String) -> [Double] {
+        let key = PlayerName.key(playerName)
+        // Only 301/501 matches: a Cricket or Killer "average" is not a
+        // scoring average and would make the bars jump around.
+        return matches
+            .filter { $0.mode == .standard }
             .sorted { $0.date < $1.date }
-            .compactMap { match -> AveragePoint? in
-                guard let idx = match.playerNames.firstIndex(of: playerName) else { return nil }
+            .compactMap { match -> Double? in
+                guard let idx = match.playerNames.firstIndex(where: { PlayerName.key($0) == key }) else { return nil }
                 let stats = match.stats
                 guard idx < stats.count, stats[idx].dartsThrown > 0 else { return nil }
-                return AveragePoint(id: match.id, date: match.date, average: stats[idx].threeDartAverage)
+                return stats[idx].threeDartAverage
             }
-            .suffix(20)
+            .suffix(12)
             .map { $0 }
     }
 
-    private func averageChart(for playerName: String) -> some View {
-        let points = averagePoints(for: playerName)
+    private func averageChart(for profile: PlayerProfile) -> some View {
+        let values = recentAverages(for: profile.name)
+        let top = max(values.max() ?? 0, 1)
 
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("3-DART AVERAGE")
-                .font(OcheFont.label(13))
-                .foregroundStyle(Theme.textTertiary)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("3-DART AVERAGE · 301 / 501")
+                    .font(OcheFont.label(13))
+                    .tracking(0.8)
+                    .foregroundStyle(Theme.textSecondary)
+                Spacer(minLength: Spacing.sm)
+                Text(String(format: "%.1f", profile.lifetimeThreeDartAverage))
+                    .font(OcheFont.heading(24))
+                    .foregroundStyle(Theme.textPrimary)
+            }
 
-            if points.isEmpty {
+            if values.isEmpty {
                 Text("No standard-darts matches yet.")
-                    .font(OcheFont.body(13))
+                    .font(OcheFont.body(14))
                     .foregroundStyle(Theme.textSecondary)
                     .padding(.vertical, 24)
                     .frame(maxWidth: .infinity)
             } else {
-                let mean = points.map(\.average).reduce(0, +) / Double(points.count)
-                Chart(points) { point in
-                    AreaMark(
-                        x: .value("Match", point.date),
-                        y: .value("Average", point.average)
-                    )
-                    .foregroundStyle(
-                        LinearGradient(colors: [Theme.cyan.opacity(0.35), Theme.cyan.opacity(0)],
-                                       startPoint: .top, endPoint: .bottom)
-                    )
-                    .interpolationMethod(.catmullRom)
-
-                    RuleMark(y: .value("Mean", mean))
-                        .foregroundStyle(Theme.textTertiary)
-                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-
-                    LineMark(
-                        x: .value("Match", point.date),
-                        y: .value("Average", point.average)
-                    )
-                    .foregroundStyle(Theme.cyan)
-                    .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .interpolationMethod(.catmullRom)
-
-                    PointMark(
-                        x: .value("Match", point.date),
-                        y: .value("Average", point.average)
-                    )
-                    .foregroundStyle(Theme.background)
-                    .symbolSize(46)
-                    .annotation(position: .overlay) {
-                        Circle().strokeBorder(Theme.cyan, lineWidth: 2)
+                HStack(alignment: .bottom, spacing: 6) {
+                    // The latest match is the accent bar.
+                    ForEach(Array(values.enumerated()), id: \.offset) { index, value in
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(index == values.count - 1 ? Theme.accent : Color.white.opacity(0.18))
+                            .frame(maxWidth: 28)
+                            .frame(height: max(4, 90 * CGFloat(value / top)))
                     }
                 }
-                .accessibilityLabel("3-dart average over your last \(points.count) matches")
-                .accessibilityValue(String(format: "Latest %.1f, mean %.1f", points.last?.average ?? 0, mean))
-                .chartXAxis(.hidden)
-                .chartYAxis {
-                    AxisMarks(position: .leading)
-                }
-                .frame(height: 180)
+                .frame(maxWidth: .infinity, minHeight: 90, alignment: .bottomLeading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("3-dart average over your last \(values.count) matches")
+                .accessibilityValue(String(format: "Latest %.1f, best %.1f", values.last ?? 0, top))
+
+                Text(values.count == 1 ? "Last match" : "Last \(values.count) matches")
+                    .font(OcheFont.body(12))
+                    .foregroundStyle(Theme.textSecondary)
             }
         }
         .padding(Spacing.lg)
-        .cardStyle(cornerRadius: Corner.xl)
+        .cardStyle(cornerRadius: Corner.xxl)
     }
 
-    // MARK: Recent matches
+    // MARK: Past matches
 
-    private var recentMatchesSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private var matchList: some View {
+        ZStack {
+            AmbientBackground()
+
             ScrollView {
                 VStack(spacing: 10) {
                     ForEach(matches.prefix(15), id: \.id) { match in
@@ -347,8 +278,11 @@ struct StatsView: View {
                         .buttonStyle(.plain)
                     }
                 }
+                .padding(20)
             }
         }
+        .navigationTitle("Matches")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func matchRow(_ match: MatchRecord) -> some View {
@@ -377,7 +311,7 @@ struct StatsView: View {
                     .foregroundStyle(Theme.textTertiary)
             }
             Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .bold))
+                .symbolFont(12, weight: .bold)
                 .foregroundStyle(Theme.textTertiary)
         }
         .padding(Spacing.md)
