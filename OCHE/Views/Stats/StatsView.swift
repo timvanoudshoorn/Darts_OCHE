@@ -4,8 +4,6 @@ import SwiftData
 /// Stats & history screen: one dashboard per player (win rate, recent 3-dart
 /// averages, lifetime numbers) and the list of past matches behind a button.
 struct StatsView: View {
-    @Environment(\.dismiss) private var dismiss
-
     @Query(sort: \PlayerProfile.totalMatchesPlayed, order: .reverse)
     private var profiles: [PlayerProfile]
 
@@ -15,51 +13,32 @@ struct StatsView: View {
     @State private var selectedPlayer: String? = nil
 
     var body: some View {
-        // Presented as a sheet from HomeView (a separate presentation context
-        // from the app's root NavigationStack), so this view needs its own
-        // stack for the match-detail NavigationLink below to have anywhere
-        // to push to.
-        NavigationStack {
         ZStack {
             AmbientBackground()
 
             ScrollView { page }
         }
-        .onAppear {
-            if selectedPlayer == nil {
-                selectedPlayer = profiles.first?.name
-            }
-        }
-        }
+    }
+
+    /// The chosen player; the busiest one until a chip is tapped (or after
+    /// the chosen one was renamed or deleted).
+    private var shownProfile: PlayerProfile? {
+        profiles.first { $0.name == selectedPlayer } ?? profiles.first
     }
 
     /// Header, player picker and the chosen player's dashboard.
     private var page: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("STATS")
-                    .font(OcheFont.heading(32))
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .symbolFont(15, weight: .bold)
-                        .foregroundStyle(Theme.textSecondary)
-                        .frame(width: 44, height: 44)
-                        .background(Circle().fill(Theme.surface))
-                        .overlay(Circle().strokeBorder(Theme.stroke))
-                }
-                .accessibilityLabel("Close stats")
-            }
+            Text("STATS")
+                .font(OcheFont.heading(32))
+                .accessibilityAddTraits(.isHeader)
 
             if profiles.isEmpty {
                 emptyState
             } else {
                 playerPicker
 
-                if let name = selectedPlayer, let profile = profiles.first(where: { $0.name == name }) {
+                if let profile = shownProfile {
                     winCard(profile)
                     averageChart(for: profile)
                     statGrid(profile)
@@ -107,13 +86,17 @@ struct StatsView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(profiles, id: \.id) { profile in
-                    let isSelected = profile.name == selectedPlayer
+                    let isSelected = profile.id == shownProfile?.id
                     Button {
                         selectedPlayer = profile.name
                     } label: {
-                        Text(profile.name)
-                            .font(OcheFont.bodyBold(15))
-                            .padding(.horizontal, Spacing.lg)
+                        HStack(spacing: 8) {
+                            PlayerAvatar(name: profile.name, size: 28)
+                            Text(profile.name)
+                                .font(OcheFont.bodyBold(15))
+                        }
+                            .padding(.leading, 8)
+                            .padding(.trailing, Spacing.lg)
                             .frame(minHeight: 44)
                             .background(Capsule().fill(isSelected ? Theme.accent : Theme.surface))
                             .overlay(Capsule().strokeBorder(isSelected ? Color.clear : Theme.stroke, lineWidth: 1))

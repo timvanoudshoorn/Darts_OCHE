@@ -1,0 +1,43 @@
+import SwiftUI
+
+/// The three tabs, inside the one navigation stack that setup and games are
+/// pushed onto, so the tab bar is gone while playing.
+struct RootView: View {
+    @StateObject private var router = AppRouter()
+
+    var body: some View {
+        NavigationStack(path: $router.path) {
+            TabView {
+                HomeView()
+                    .tabItem { Label("Home", systemImage: "target") }
+                PlayersView()
+                    .tabItem { Label("Players", systemImage: "person.2.fill") }
+                StatsView()
+                    .tabItem { Label("Stats", systemImage: "chart.bar.fill") }
+            }
+            .tint(Theme.accent)
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .modeSelect:
+                    ModeSelectView()
+                case .setup(let mode):
+                    SetupView(mode: mode)
+                case .bullThrow(let mode, let config):
+                    ThrowForBullView(mode: mode, config: config)
+                case .play(let mode, let config):
+                    GameRouterView(mode: mode, config: config)
+                }
+            }
+        }
+        .tint(Theme.textPrimary)
+        .environmentObject(router)
+        .preferredColorScheme(.dark)
+    }
+}
+
+#Preview {
+    RootView()
+        .environmentObject(SettingsStore())
+        .modelContainer(for: [PlayerProfile.self, MatchRecord.self], inMemory: true)
+}

@@ -90,12 +90,12 @@ struct CountUpGameView: View {
                 }
 
                 if currentInput == .visitTotal {
-                    Spacer(minLength: 0)
+                    GameBoard(hits: engine.currentTurnDarts)
                     ManualVisitPad(accent: accent, isValid: { VisitDecomposer.isPossible(total: $0) }, onSubmit: submitVisit)
                 } else {
-                    DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+                    GameBoard(hits: engine.currentTurnDarts)
 
-                    Spacer(minLength: 0)
+                    DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
 
                     NumberPad(multiplier: $multiplier, accent: accent, stateFor: { _ in .normal }, onThrow: handleThrow)
                 }
@@ -200,6 +200,9 @@ struct TotalScoreCard: View {
 
     var body: some View {
         VStack(spacing: 2) {
+            PlayerAvatar(name: playerName, isActive: isActive, size: compact ? 22 : 28)
+                .padding(.bottom, 2)
+
             Text(playerName)
                 .font(OcheFont.bodyBold(compact ? 13 : 15))
                 .foregroundStyle(isActive ? Theme.textPrimary : Theme.textSecondary)

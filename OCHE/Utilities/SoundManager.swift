@@ -21,10 +21,15 @@ final class SoundManager {
         case buttonTap = "button_tap"
     }
 
-    private init() {
-        // Play over other audio and respect the ring/silent switch like a game.
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+    /// Sound effects and the announcer are heard even with the iPhone on
+    /// silent (they have their own switches in Settings), and they play over
+    /// music instead of stopping it. Call once at launch.
+    static func configureAudioSession() {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
+    }
+
+    private init() {
         for effect in [SoundEffect.dartHit, .doubleHit, .tripleHit, .bullHit, .bust, .checkout, .turnAdvance, .buttonTap] {
             guard let url = Bundle.main.url(forResource: effect.rawValue, withExtension: "caf")
                 ?? Bundle.main.url(forResource: effect.rawValue, withExtension: "wav")

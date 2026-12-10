@@ -48,28 +48,28 @@ struct AroundClockGameView: View {
 
                 progressCards
 
-                Spacer(minLength: 0)
-
-                VStack(spacing: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text("TARGET")
                         .font(OcheFont.label(13))
                         .tracking(1)
                         .foregroundStyle(Theme.textSecondary)
                     Text(shortTargetLabel(for: engine.currentPlayerIndex))
-                        .font(OcheFont.scoreDisplay(120))
+                        .font(OcheFont.scoreDisplay(56))
                         .foregroundStyle(accent)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.4)
-                        .shadow(color: accent.opacity(0.35), radius: 22)
+                        .minimumScaleFactor(0.5)
+                        .shadow(color: accent.opacity(0.35), radius: 16)
                         .contentTransition(.numericText())
                 }
                 .accessibilityElement(children: .combine)
 
-                Spacer(minLength: 0)
+                GameBoard(
+                    hits: engine.currentTurnDarts,
+                    completedSegments: completedSegments,
+                    targetSegment: engine.currentTarget(for: engine.currentPlayerIndex)
+                )
 
                 DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
-
-                Spacer(minLength: 0)
 
                 targetPad
             }
@@ -80,6 +80,13 @@ struct AroundClockGameView: View {
         .screenFlash($flashColor, settings: settings)
         .navigationBarBackButtonHidden(true)
         .sheet(isPresented: $showSettings) { SettingsSheet() }
+    }
+
+    /// Numbers the player on turn has already hit, shaded on the board.
+    private var completedSegments: Set<Int> {
+        let done = engine.progress[engine.currentPlayerIndex]
+        guard done > 0 else { return [] }
+        return Set(engine.sequence.prefix(done))
     }
 
     private func targetLabel(for player: Int) -> String {

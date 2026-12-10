@@ -17,6 +17,14 @@ enum PlayerPreferences {
         load()[normalized(name)].flatMap(InputMode.init(rawValue:))
     }
 
+    /// Moves a renamed player's preferences to the new name.
+    static func rename(from oldName: String, to newName: String) {
+        var all = load()
+        guard let value = all.removeValue(forKey: normalized(oldName)) else { return }
+        all[normalized(newName)] = value
+        UserDefaults.standard.set(all, forKey: key)
+    }
+
     /// Forgets every player's preferences (part of "Delete All Data").
     static func removeAll() {
         UserDefaults.standard.removeObject(forKey: key)

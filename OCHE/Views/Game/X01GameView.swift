@@ -79,16 +79,16 @@ struct X01GameView: View {
                 }
 
                 if currentInput == .visitTotal {
-                    Spacer(minLength: 0)
+                    GameBoard(hits: engine.currentTurnDarts)
                     ManualVisitPad(
                         accent: accent,
                         isValid: { engine.visitKind(total: $0) != .invalid },
                         onSubmit: submitVisit
                     )
                 } else {
-                    DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+                    GameBoard(hits: engine.currentTurnDarts)
 
-                    Spacer(minLength: 0)
+                    DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
 
                     NumberPad(multiplier: $multiplier, accent: accent, stateFor: cellState, onThrow: handleThrow)
                 }
@@ -208,7 +208,6 @@ struct X01GameView: View {
             HapticManager.shared.bust()
             SoundManager.shared.play(.bust)
             SpeechCaller.shared.callBust()
-            callRequirement()
         case .checkout:
             popup = .gameOver(winner: playerName)
             flashColor = Theme.scoreCheckout
@@ -222,16 +221,6 @@ struct X01GameView: View {
             HapticManager.shared.turnAdvance()
             SoundManager.shared.play(.turnAdvance)
             SpeechCaller.shared.callVisit(total)
-            callRequirement()
-        }
-    }
-
-    /// Calls out the next player's finish when they are on one.
-    private func callRequirement() {
-        guard !engine.isGameOver else { return }
-        let remaining = engine.remaining(for: engine.currentPlayerIndex)
-        if CheckoutTable.isCheckoutPossible(remaining) {
-            SpeechCaller.shared.callRequire(remaining)
         }
     }
 
@@ -269,7 +258,6 @@ struct X01GameView: View {
             HapticManager.shared.bust()
             SoundManager.shared.play(.bust)
             SpeechCaller.shared.callBust()
-            callRequirement()
 
         case .checkout:
             popup = .gameOver(winner: playerName)
@@ -285,7 +273,6 @@ struct X01GameView: View {
             HapticManager.shared.turnAdvance()
             SoundManager.shared.play(.turnAdvance)
             SpeechCaller.shared.callVisit(visitTotal)
-            callRequirement()
 
         case .normal:
             if dart.multiplier != .single || dart.isBull {

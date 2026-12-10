@@ -113,15 +113,8 @@ struct SetupView: View {
             ForEach(playerNames.indices, id: \.self) { i in
                 VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    // Initial in a tinted disc: reads as "a person", and
-                    // updates as the name is typed.
-                    Text(initial(for: playerNames[i], slot: i))
-                        .font(OcheFont.heading(16))
-                        .foregroundStyle(Theme.accent)
-                        .scaledSquare(34)
-                        .background(Circle().fill(Theme.accent.opacity(0.16)))
-                        .overlay(Circle().strokeBorder(Theme.accent.opacity(0.45), lineWidth: 1))
-                        .accessibilityHidden(true)
+                    // Their photo or colour as soon as the name is known.
+                    PlayerAvatar(name: PlayerName.clean(playerNames[i]).isEmpty ? "\(i + 1)" : playerNames[i], size: 34)
                     TextField("Player \(i + 1)", text: nameBinding(i))
                         .font(OcheFont.body(17))
                         .textFieldStyle(.plain)
@@ -203,10 +196,14 @@ struct SetupView: View {
                     Button {
                         add(name)
                     } label: {
-                        Text(name)
-                            .font(OcheFont.bodyBold(15))
-                            .lineLimit(1)
-                            .padding(.horizontal, 14)
+                        HStack(spacing: 8) {
+                            PlayerAvatar(name: name, size: 28)
+                            Text(name)
+                                .font(OcheFont.bodyBold(15))
+                                .lineLimit(1)
+                        }
+                            .padding(.leading, 8)
+                            .padding(.trailing, 14)
                             .frame(minHeight: 44)
                             .background(Capsule().fill(Theme.surface))
                             .overlay(Capsule().strokeBorder(Theme.stroke, lineWidth: 1))
@@ -240,12 +237,6 @@ struct SetupView: View {
                 playerNames[index] = String(newValue.prefix(PlayerName.maxLength))
             }
         )
-    }
-
-    private func initial(for name: String, slot: Int) -> String {
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
-        if let first = trimmed.first(where: { $0.isLetter }) { return String(first).uppercased() }
-        return "\(slot + 1)"
     }
 
     // MARK: Throw for the bull

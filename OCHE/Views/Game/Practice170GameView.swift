@@ -99,12 +99,12 @@ struct Practice170GameView: View {
                 }
 
                 if currentInput == .visitTotal {
-                    Spacer(minLength: 0)
+                    GameBoard(hits: engine.currentTurnDarts)
                     ManualVisitPad(accent: accent, isValid: { VisitDecomposer.isPossible(total: $0) }, onSubmit: submitVisit)
                 } else {
-                    DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+                    GameBoard(hits: engine.currentTurnDarts)
 
-                    Spacer(minLength: 0)
+                    DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
 
                     NumberPad(multiplier: $multiplier, accent: accent, stateFor: cellState, onThrow: handleThrow)
                 }

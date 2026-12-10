@@ -1,10 +1,12 @@
 import SwiftUI
+import SwiftData
 
 /// Killer: bull-off to claim a number, go live, then hunt opponents' lives.
 struct KillerGameView: View {
     let config: GameLaunchConfig
     @StateObject var engine: KillerEngine
     @EnvironmentObject private var settings: SettingsStore
+    @Query private var profiles: [PlayerProfile]
     @Environment(\.dismiss) private var dismiss
 
     @State private var multiplier: Multiplier = .single
@@ -72,9 +74,13 @@ struct KillerGameView: View {
                     }
                 }
 
-                DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+                GameBoard(
+                    hits: engine.currentTurnDarts,
+                    segmentOwners: segmentOwners,
+                    deadSegments: deadSegments
+                )
 
-                Spacer(minLength: 0)
+                DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
 
                 Group {
                     if engine.phase == .assignment {
@@ -93,6 +99,22 @@ struct KillerGameView: View {
         .screenFlash($flashColor, settings: settings)
         .navigationBarBackButtonHidden(true)
         .sheet(isPresented: $showSettings) { SettingsSheet() }
+    }
+
+    /// Each claimed number, lit on the board in its owner's colour.
+    private var segmentOwners: [Int: Color] {
+        var owners: [Int: Color] = [:]
+        for i in engine.players.indices {
+            if let number = engine.assignedNumber(for: i) {
+                owners[number] = profiles.color(for: engine.players[i].name)
+            }
+        }
+        return owners
+    }
+
+    /// Numbers of players who are out.
+    private var deadSegments: Set<Int> {
+        Set(engine.players.indices.filter { engine.lives(for: $0) <= 0 }.compactMap { engine.assignedNumber(for: $0) })
     }
 
     /// Bull-off assignment pad: exactly one dart, single multiplier only, and

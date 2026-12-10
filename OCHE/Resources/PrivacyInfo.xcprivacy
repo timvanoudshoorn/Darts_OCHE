@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Dart Masters keeps everything on the device: no tracking, no
+	<!-- OCHE keeps everything on the device: no tracking, no
 	     collected data, no network. The only "required reason" API used is
 	     UserDefaults, for the app's own settings (reason CA92.1). -->
 	<key>NSPrivacyTracking</key>

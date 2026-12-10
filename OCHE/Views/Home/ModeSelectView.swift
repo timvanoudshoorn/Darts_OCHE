@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The full game-mode list — reached from the Main Menu's "Play" button,
-/// not the app's landing screen (see `HomeView`).
+/// The full game-mode list, reached from "New Game" on the home screen.
 struct ModeSelectView: View {
     @State private var appeared = false
 
@@ -28,7 +27,7 @@ struct ModeSelectView: View {
                 .padding(.bottom, Spacing.xxxl)
             }
         }
-        .navigationTitle("All Modes")
+        .navigationTitle("Choose a Game")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         .tint(Theme.textPrimary)

@@ -45,6 +45,19 @@ enum SetupMemory {
         }
     }
 
+    /// Puts a renamed player's new name into every remembered setup, so a
+    /// rematch does not bring back the old one.
+    static func rename(from oldName: String, to newName: String) {
+        let oldKey = PlayerName.key(oldName)
+        for mode in GameMode.allCases {
+            guard var snapshot = load(mode) else { continue }
+            snapshot.names = snapshot.names.map { PlayerName.key($0) == oldKey ? newName : $0 }
+            if let data = try? JSONEncoder().encode(snapshot) {
+                UserDefaults.standard.set(data, forKey: key(mode))
+            }
+        }
+    }
+
     /// Forgets every mode's last setup (part of "Delete All Data").
     static func removeAll() {
         UserDefaults.standard.removeObject(forKey: lastModeKey)

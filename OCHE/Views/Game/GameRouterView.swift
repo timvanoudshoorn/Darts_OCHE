@@ -8,7 +8,10 @@ struct GameRouterView: View {
     var body: some View {
         game
             // A phone on the oche must not lock between visits.
-            .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+            .onAppear {
+                UIApplication.shared.isIdleTimerDisabled = true
+                SpeechCaller.shared.callGameOn()
+            }
             .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 

@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// App entry screen: a one-tap rematch of the last game, every game mode as
-/// a tile, and the way into Stats and Settings.
+/// The home screen: the board, one big button to start, a one-tap rematch of
+/// the last game and every game mode as a tile.
 struct HomeView: View {
-    @StateObject private var router = AppRouter()
+    @EnvironmentObject private var router: AppRouter
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showSettings = false
-    @State private var showStats = false
+    @State private var boardLanded = false
     @State private var lastPlayed: (mode: GameMode, snapshot: SetupMemory.Snapshot)? = nil
 
     /// Surfaced on the home footer so a freshly sideloaded build is provably
@@ -17,47 +18,39 @@ struct HomeView: View {
     }
 
     var body: some View {
-        NavigationStack(path: $router.path) {
-            ZStack {
-                AmbientBackground()
+        ZStack {
+            AmbientBackground()
 
-                ScrollView { menu }
-            }
-            .onAppear { lastPlayed = SetupMemory.lastPlayed() }
-            .navigationDestination(for: Route.self) { route in
-                switch route {
-                case .modeSelect:
-                    ModeSelectView()
-                case .setup(let mode):
-                    SetupView(mode: mode)
-                case .bullThrow(let mode, let config):
-                    ThrowForBullView(mode: mode, config: config)
-                case .play(let mode, let config):
-                    GameRouterView(mode: mode, config: config)
-                }
-            }
-            .toolbar(.hidden, for: .navigationBar)
-            .tint(Theme.textPrimary)
-            // "Delete All Stats and Players" also forgets the rematch.
-            .sheet(isPresented: $showSettings, onDismiss: { lastPlayed = SetupMemory.lastPlayed() }) {
-                SettingsSheet()
-            }
-            .sheet(isPresented: $showStats) {
-                StatsView()
+            ScrollView { menu }
+        }
+        .onAppear {
+            lastPlayed = SetupMemory.lastPlayed()
+            if reduceMotion {
+                boardLanded = true
+            } else {
+                withAnimation(.spring(response: 0.9, dampingFraction: 0.75)) { boardLanded = true }
             }
         }
-        .environmentObject(router)
-        .preferredColorScheme(.dark)
+        .onChange(of: router.path.count) { _ in lastPlayed = SetupMemory.lastPlayed() }
+        // "Delete All Stats and Players" also forgets the rematch.
+        .sheet(isPresented: $showSettings, onDismiss: { lastPlayed = SetupMemory.lastPlayed() }) {
+            SettingsSheet()
+        }
     }
 
     private var menu: some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
-            HStack {
-                Text("DART MASTERS")
-                    .font(OcheFont.scoreDisplay(34))
+            HStack(spacing: 10) {
+                Image("Logo")
+                    .resizable()
+                    .frame(width: 40, height: 40)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .accessibilityHidden(true)
+                Text("OCHE")
+                    .font(OcheFont.scoreDisplay(38))
+                    .tracking(2)
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: Spacing.sm)
                 Button { showSettings = true } label: {
@@ -72,23 +65,28 @@ struct HomeView: View {
                 .accessibilityLabel("Settings")
             }
 
+            heroBoard
+
+            NavigationLink(value: Route.modeSelect) {
+                Text("NEW GAME")
+                    .font(OcheFont.heading(24))
+                    .tracking(1)
+                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.accent))
+                    .foregroundStyle(Theme.onAccent)
+                    .shadow(color: Theme.accent.opacity(0.3), radius: 14, y: 6)
+            }
+            .buttonStyle(SquashButtonStyle())
+
             if let lastPlayed {
                 rematchCard(lastPlayed.mode, lastPlayed.snapshot)
             }
 
-            HStack {
-                Text("Games")
-                    .font(OcheFont.heading(20))
-                    .foregroundStyle(Theme.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                NavigationLink(value: Route.modeSelect) {
-                    Text("About the games")
-                        .font(OcheFont.bodyBold(14))
-                        .foregroundStyle(Theme.textSecondary)
-                        .frame(minHeight: 44)
-                }
-            }
+            Text("Quick start")
+                .font(OcheFont.heading(20))
+                .foregroundStyle(Theme.textPrimary)
+                .padding(.top, Spacing.sm)
+                .accessibilityAddTraits(.isHeader)
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 ForEach(Self.tileOrder) { mode in
@@ -97,25 +95,33 @@ struct HomeView: View {
                     }
                     .buttonStyle(SquashButtonStyle())
                 }
-
-                Button { showStats = true } label: {
-                    Label("Stats", systemImage: "chart.bar.xaxis")
-                        .font(OcheFont.heading(20))
-                        .foregroundStyle(Theme.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: 82)
-                        .overlay(RoundedRectangle(cornerRadius: Corner.xl).strokeBorder(Color.white.opacity(0.12), lineWidth: 1.5))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(SquashButtonStyle())
             }
 
-            Text("DART MASTERS · \(versionString)")
+            Text("OCHE · \(versionString)")
                 .font(OcheFont.label(11))
                 .foregroundStyle(Theme.textTertiary)
                 .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, Spacing.xl)
         .padding(.vertical, Spacing.md)
+    }
+
+    /// The board, lit from behind. It spins into place when the app opens.
+    private var heroBoard: some View {
+        Dartboard()
+            .frame(height: PlayerGridLayout.hasTallScreen ? 300 : 220)
+            .overlay(Circle().strokeBorder(Theme.accent.opacity(0.55), lineWidth: 2).padding(-6))
+            .shadow(color: .black.opacity(0.6), radius: 18, y: 12)
+            .rotationEffect(.degrees(boardLanded ? 0 : -54))
+            .scaleEffect(boardLanded ? 1 : 0.88)
+            .background(
+                Circle()
+                    .fill(Theme.accent.opacity(0.22))
+                    .blur(radius: 46)
+            )
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Spacing.sm)
+            .accessibilityHidden(true)
     }
 
     /// 301/501 first: it is what most games are.
@@ -125,39 +131,37 @@ struct HomeView: View {
         let names = PlayerName.resolve(snapshot.names)
         let title = mode == .standard ? "\(snapshot.config.startingScore)" : mode.title
 
-        return VStack(alignment: .leading, spacing: Spacing.md) {
-            Text("SAME AS LAST TIME")
-                .font(OcheFont.label(13))
-                .tracking(1)
-                .foregroundStyle(Theme.textSecondary)
+        return Button { rematch(mode, snapshot) } label: {
+            HStack(spacing: Spacing.md) {
+                HStack(spacing: -10) {
+                    ForEach(Array(names.prefix(3).enumerated()), id: \.offset) { _, name in
+                        PlayerAvatar(name: name, size: 36)
+                    }
+                }
 
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(title)
-                    .font(OcheFont.scoreDisplay(mode == .standard ? 44 : 28))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Rematch \(title)")
+                        .font(OcheFont.heading(20))
+                        .foregroundStyle(Theme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(names.joined(separator: " · "))
+                        .font(OcheFont.body(13))
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: Spacing.sm)
+
+                Image(systemName: "arrow.clockwise")
+                    .symbolFont(18, weight: .bold)
                     .foregroundStyle(Theme.accent)
-                    .lineLimit(1)
-                    .layoutPriority(1)
-                Text(names.joined(separator: " · "))
-                    .font(OcheFont.heading(20))
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
             }
-
-            Button { rematch(mode, snapshot) } label: {
-                Text("REMATCH")
-                    .font(OcheFont.heading(21))
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(RoundedRectangle(cornerRadius: Corner.lg).fill(Theme.accent))
-                    .foregroundStyle(Theme.onAccent)
-                    .shadow(color: Theme.accent.opacity(0.28), radius: 12, y: 6)
-            }
-            .buttonStyle(SquashButtonStyle())
-            .accessibilityLabel("Rematch: \(title), \(names.joined(separator: ", "))")
+            .padding(Spacing.lg)
+            .cardStyle(cornerRadius: Corner.xl)
         }
-        .padding(Spacing.lg)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cardStyle(cornerRadius: Corner.xxl)
+        .buttonStyle(SquashButtonStyle())
+        .accessibilityLabel("Rematch: \(title), \(names.joined(separator: ", "))")
     }
 
     /// Starts the last game again without going through setup.
@@ -206,6 +210,7 @@ private struct ModeTile: View {
 }
 
 #Preview {
-    HomeView()
+    RootView()
         .environmentObject(SettingsStore())
+        .modelContainer(for: [PlayerProfile.self, MatchRecord.self], inMemory: true)
 }

@@ -74,6 +74,20 @@ Done in code, only syntax-checked (`swiftc -parse`), never compiled or run:
 Next: push for a CI build (ask first), fix compile errors, check on the phone,
 especially on a small screen.
 
+## Build 15 (2026-12-10), not built yet
+
+- Home screen with the board as hero; tab bar: Home, Players, Stats.
+- Players tab: add, edit and delete players, with colour and photo. Renaming
+  updates match history and remembered setups.
+- Board back on every game screen, in whatever height is left over.
+- App name is now OCHE, with a new icon (lime board).
+- Recorded announcer (Higgsfield, voice "Harrison") replaces the system voice:
+  `OCHE/Resources/Announcer`. There is no clip for "No score" or "You require".
+- Own clips for the calls of 67 and 69.
+- Sound plays with the iPhone on silent (audio session `.playback`).
+- Check on a device: board size on game screens, photo picker, tab bar,
+  sound with the silent switch on.
+
 ## Open
 - [ ] Fixed 11pt icon fonts in KillerGameView / NumberPad -> scale with Dynamic Type
 - [ ] ModeCard: clipShape cuts off the card shadow

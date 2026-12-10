@@ -49,9 +49,9 @@ struct CricketGameView: View {
 
                 CricketBoard(engine: engine, accent: accent)
 
-                DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+                GameBoard(hits: engine.currentTurnDarts)
 
-                Spacer(minLength: 0)
+                DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
 
                 cricketPad
             }

@@ -118,6 +118,8 @@ struct GameOverView: View {
                 .tracking(3)
                 .foregroundStyle(Theme.textSecondary)
             if let winnerIndex {
+                PlayerAvatar(name: players[winnerIndex].name, size: 72)
+                    .padding(.vertical, 4)
                 Text(players[winnerIndex].name.uppercased())
                     .font(OcheFont.scoreDisplay(72))
                     .foregroundStyle(Theme.accent)

@@ -24,7 +24,7 @@ struct SettingsSheet: View {
             Button("Delete Everything", role: .destructive, action: eraseAllData)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Match history, player profiles and saved input choices are removed from this iPhone. This cannot be undone.")
+            Text("Match history, player profiles, photos and saved input choices are removed from this iPhone. This cannot be undone.")
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -87,7 +87,7 @@ struct SettingsSheet: View {
             Spacer()
 
             VStack(spacing: 4) {
-                Text("DART MASTERS")
+                Text("OCHE")
                     .font(OcheFont.heading(18))
                 Text("No account. Your data stays on this iPhone.")
                     .font(OcheFont.body(12))

@@ -22,11 +22,8 @@ struct ScoreCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
-                if isActive {
-                    Circle()
-                        .fill(accent)
-                        .frame(width: 7, height: 7)
-                }
+                PlayerAvatar(name: playerName, isActive: isActive, size: compact ? 18 : 24)
+                    .padding(.trailing, 2)
                 Text(playerName)
                     .font(OcheFont.bodyBold(compact ? 13 : 15))
                     .foregroundStyle(isActive ? Theme.textPrimary : Theme.textSecondary)
@@ -100,7 +97,7 @@ struct PlayerTable: View {
 
     private func rowView(_ row: Row) -> some View {
         HStack(spacing: 10) {
-            PlayerInitial(name: row.name, isActive: row.isActive, size: 28)
+            PlayerAvatar(name: row.name, isActive: row.isActive, size: 28)
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(row.name)
@@ -144,22 +141,6 @@ struct PlayerTable: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.name), \(row.value)\(row.note.isEmpty ? "" : ", " + row.note)\(row.isActive ? ", current turn" : "")")
-    }
-}
-
-/// A player's initial in a disc; solid accent for the player on turn.
-struct PlayerInitial: View {
-    let name: String
-    var isActive: Bool = false
-    var size: CGFloat = 32
-
-    var body: some View {
-        Text(String(name.prefix(1)).uppercased())
-            .font(.custom("Rajdhani-Bold", fixedSize: size * 0.52))
-            .foregroundStyle(isActive ? Theme.onAccent : Theme.textPrimary)
-            .frame(width: size, height: size)
-            .background(Circle().fill(isActive ? Theme.accent : Theme.segment))
-            .accessibilityHidden(true)
     }
 }
 

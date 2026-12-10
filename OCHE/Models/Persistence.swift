@@ -25,6 +25,10 @@ final class PlayerProfile {
     /// Fewest darts ever used to complete a leg. `0` means "no record yet" —
     /// real values are always >= 1.
     var bestLegDarts: Int = 0
+    /// Chosen colour as 0xRRGGBB. `0` means none chosen yet.
+    var colorHex: Int = 0
+    /// Small square JPEG from the photo library, if the player has a photo.
+    @Attribute(.externalStorage) var photoData: Data? = nil
 
     init(name: String) {
         self.id = UUID()

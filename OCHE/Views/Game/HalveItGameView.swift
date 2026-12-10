@@ -99,7 +99,7 @@ struct HalveItGameView: View {
                 }
 
                 if currentInput == .visitTotal {
-                    Spacer(minLength: 0)
+                    GameBoard(hits: engine.currentTurnDarts, targetSegment: boardTarget)
                     ManualVisitPad(
                         accent: accent,
                         title: "Round score",
@@ -108,9 +108,9 @@ struct HalveItGameView: View {
                         onSubmit: submitVisit
                     )
                 } else {
-                    DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+                    GameBoard(hits: engine.currentTurnDarts, targetSegment: boardTarget)
 
-                    Spacer(minLength: 0)
+                    DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
 
                     targetPad
                 }
@@ -122,6 +122,12 @@ struct HalveItGameView: View {
         .screenFlash($flashColor, settings: settings)
         .navigationBarBackButtonHidden(true)
         .sheet(isPresented: $showSettings) { SettingsSheet() }
+    }
+
+    /// The number to ring on the board; "any double/triple" has none.
+    private var boardTarget: Int? {
+        if case .number(let n) = engine.currentTarget { return n }
+        return nil
     }
 
     /// Whether any dart thrown so far this turn matches the current target.

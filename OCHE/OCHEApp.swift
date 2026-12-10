@@ -7,12 +7,13 @@ struct OCHEApp: App {
 
     init() {
         FontLoader.registerBundledFonts()
+        SoundManager.configureAudioSession()
         _settings = StateObject(wrappedValue: SettingsStore())
     }
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            RootView()
                 .environmentObject(settings)
                 // Follows the system text size up to the largest standard
                 // size (see appTextLimit).
