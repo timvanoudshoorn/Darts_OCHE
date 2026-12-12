@@ -95,6 +95,46 @@ especially on a small screen.
 - Home fits one screen: Quick start tiles removed, club stats added.
 - Game over, Stats and Settings made compact; START pinned on the setup screen.
 
+## After build 16, not pushed or built
+
+- 301/501: legs and sets (first to 1-5), chosen on the setup screen. The
+  starting throw moves on every leg. Tests in `OCHETests/LegsTests.swift`.
+- Computer opponent for 301/501 (Easy to Pro), `Models/DartBot.swift`.
+- Share a match result as a picture (`Views/Game/ShareCard.swift`).
+- Knockout tournament for 3-8 players, from the "Choose a Game" screen.
+- Check on a device: bot pace and strength, share sheet incl. Save Image,
+  bracket layout with 5-8 players.
+- Walk-on music per player (picked from Files), played before the match.
+- Head to head ("Rivals" on the Stats tab) and an all-time line after a duel.
+- Match awards on the game over screen (`Models/MatchAward.swift`).
+- TV scoreboard over AirPlay / cable (`Views/TV`). Untested on a real TV.
+- Unfinished matches are saved and can be continued from Home
+  (`Models/SavedMatch.swift`). Not for the 170 drill.
+- Shuffle button for the throwing order in setup.
+- Own announcer clips for 21, 26 and 33.
+- "Who Starts" choice: Bull Off, Coin Toss (2 players), Random or In Order.
+  Also fixes scoring input not moving with players after a bull off.
+- With "In Order", players can be dragged into order (check on device that
+  dragging does not scroll the screen).
+- Number pad jumps back to Single after every dart.
+- Undo button on the game over screen (also takes the saved result back).
+- Setup keeps the players of the last game when switching game mode.
+- Delete a single match from its detail screen; lifetime stats are rebuilt.
+- Announcer volume slider in Settings.
+- Setup: "Next" key jumps to the next name, scrolling hides the keyboard.
+- Checkout advice only shows routes that fit in the darts left this turn.
+- Favourite double per player; checkout advice ends on it when it can.
+- Visit total: switch to typing what is left on the board instead.
+- Scorecard during 301/501 (tap the scores, or from the gear menu).
+- "New record for ..." on the game over screen.
+- Match list shows every match, per day, with a filter per player.
+- Match detail shows leg headers.
+- Visit total entry shows the dartboard again, next to the typed number (the
+  old keypad was too tall, so the board hid itself).
+- Backup and restore of players and matches (Settings), without walk-on songs.
+- To add later: a recorded "game shot" call for a leg (the current clip says
+  "and the match").
+
 ## Open
 - [ ] Fixed 11pt icon fonts in KillerGameView / NumberPad -> scale with Dynamic Type
 - [ ] ModeCard: clipShape cuts off the card shadow

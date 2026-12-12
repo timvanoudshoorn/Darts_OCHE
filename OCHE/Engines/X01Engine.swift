@@ -21,11 +21,25 @@ struct X01State: Codable, Equatable {
     var dartLog: [DartLogEntry] = []
     var winnerIndex: Int? = nil
 
+    /// First to this many legs wins a set; first to `setsToWin` sets wins
+    /// the match. Both 1 means one leg decides it.
+    var legsToWin: Int
+    var setsToWin: Int
+    /// The leg being played, counting from 0 over the whole match.
+    var leg: Int = 0
+    /// Legs won in the current set, per player.
+    var legsWon: [Int]
+    var setsWon: [Int]
+
     var isGameOver: Bool { winnerIndex != nil }
 
-    init(players: [GamePlayer], startingScore: Int) {
+    init(players: [GamePlayer], startingScore: Int, legsToWin: Int = 1, setsToWin: Int = 1) {
         self.players = players
         self.startingScore = startingScore
+        self.legsToWin = max(1, legsToWin)
+        self.setsToWin = max(1, setsToWin)
+        self.legsWon = players.map { _ in 0 }
+        self.setsWon = players.map { _ in 0 }
         self.scores = players.map { _ in startingScore }
         self.scoreAtTurnStart = startingScore
         self.turnsCompleted = players.map { _ in 0 }
@@ -36,14 +50,17 @@ struct X01State: Codable, Equatable {
 enum X01ThrowOutcome: Equatable {
     case normal
     case bust
+    /// The match is won.
     case checkout
+    /// A leg is won, the match goes on with the next one.
+    case legWon
     case turnComplete
 }
 
 final class X01Engine: GameEngineBase<X01State> {
 
-    init(players: [GamePlayer], startingScore: Int) {
-        super.init(initialState: X01State(players: players, startingScore: startingScore))
+    init(players: [GamePlayer], startingScore: Int, legsToWin: Int = 1, setsToWin: Int = 1) {
+        super.init(initialState: X01State(players: players, startingScore: startingScore, legsToWin: legsToWin, setsToWin: setsToWin))
     }
 
     var players: [GamePlayer] { current.players }
@@ -53,6 +70,11 @@ final class X01Engine: GameEngineBase<X01State> {
     var winnerIndex: Int? { current.winnerIndex }
     var isGameOver: Bool { current.isGameOver }
     var dartLog: [DartLogEntry] { current.dartLog }
+    var leg: Int { current.leg }
+    var legsWon: [Int] { current.legsWon }
+    var setsWon: [Int] { current.setsWon }
+    /// Whether it takes more than one leg to win.
+    var hasLegs: Bool { current.legsToWin > 1 || current.setsToWin > 1 }
 
     var currentPlayer: GamePlayer { current.players[current.currentPlayerIndex] }
 
@@ -91,7 +113,8 @@ final class X01Engine: GameEngineBase<X01State> {
                 dart: dart,
                 isBust: isBust,
                 isCheckoutAttempt: attemptOverride?[min(state.currentTurnDarts.count, 2)] ?? CheckoutTable.isOneDartFinish(remainingBefore),
-                isCheckoutHit: !isBust && newRemaining == 0
+                isCheckoutHit: !isBust && newRemaining == 0,
+                leg: state.leg
             )
 
             state.currentTurnDarts.append(dart)
@@ -102,10 +125,9 @@ final class X01Engine: GameEngineBase<X01State> {
                 state.scores[playerIndex] = state.scoreAtTurnStart
                 endTurn(&state)
             } else if newRemaining == 0 {
-                outcome = .checkout
                 state.scores[playerIndex] = 0
-                state.winnerIndex = playerIndex
                 state.turnsCompleted[playerIndex] += 1
+                outcome = finishLeg(&state, winner: playerIndex)
             } else {
                 state.scores[playerIndex] = newRemaining
                 if state.currentTurnDarts.count >= 3 {
@@ -184,6 +206,26 @@ final class X01Engine: GameEngineBase<X01State> {
             }
         }
         return last
+    }
+
+    /// Counts the leg, and either ends the match or sets up the next leg.
+    private func finishLeg(_ state: inout X01State, winner: Int) -> X01ThrowOutcome {
+        state.legsWon[winner] += 1
+        if state.legsWon[winner] >= state.legsToWin {
+            state.setsWon[winner] += 1
+            if state.setsWon[winner] >= state.setsToWin {
+                state.winnerIndex = winner
+                return .checkout
+            }
+            state.legsWon = state.players.map { _ in 0 }
+        }
+        state.leg += 1
+        state.scores = state.players.map { _ in state.startingScore }
+        state.scoreAtTurnStart = state.startingScore
+        state.currentTurnDarts = []
+        // The throw to start moves on one player every leg.
+        state.currentPlayerIndex = state.leg % state.players.count
+        return .legWon
     }
 
     /// Ends the current player's turn, advancing to the next player.

@@ -29,11 +29,75 @@ final class PlayerProfile {
     var colorHex: Int = 0
     /// Small square JPEG from the photo library, if the player has a photo.
     @Attribute(.externalStorage) var photoData: Data? = nil
+    /// Walk-on music: the file in `WalkOnStore`, the name to show for it, and
+    /// the second it starts at.
+    var walkOnFile: String? = nil
+    var walkOnName: String? = nil
+    var walkOnStart: Double = 0
+    /// Double this player likes to finish on: 1-20, 25 for the bull, 0 for none.
+    var favouriteDouble: Int = 0
 
     init(name: String) {
         self.id = UUID()
         self.name = name
         self.createdAt = Date()
+    }
+
+    /// The lifetime numbers a match changes, so it can be taken back.
+    struct Totals: Equatable {
+        var played, won, darts, points, s180, s140, s100: Int
+        var bestAverage: Double
+        var bestCheckout, checkoutAttempts, checkoutHits, firstNinePoints, firstNineDarts, bestLeg: Int
+    }
+
+    var totals: Totals {
+        get {
+            Totals(
+                played: totalMatchesPlayed, won: totalMatchesWon, darts: totalDartsThrown,
+                points: totalPointsScored, s180: total180s, s140: total140Plus, s100: total100Plus,
+                bestAverage: bestThreeDartAverage, bestCheckout: bestCheckoutPoints,
+                checkoutAttempts: totalCheckoutAttempts, checkoutHits: totalCheckoutHits,
+                firstNinePoints: totalFirstNinePoints, firstNineDarts: totalFirstNineDarts,
+                bestLeg: bestLegDarts
+            )
+        }
+        set {
+            totalMatchesPlayed = newValue.played
+            totalMatchesWon = newValue.won
+            totalDartsThrown = newValue.darts
+            totalPointsScored = newValue.points
+            total180s = newValue.s180
+            total140Plus = newValue.s140
+            total100Plus = newValue.s100
+            bestThreeDartAverage = newValue.bestAverage
+            bestCheckoutPoints = newValue.bestCheckout
+            totalCheckoutAttempts = newValue.checkoutAttempts
+            totalCheckoutHits = newValue.checkoutHits
+            totalFirstNinePoints = newValue.firstNinePoints
+            totalFirstNineDarts = newValue.firstNineDarts
+            bestLegDarts = newValue.bestLeg
+        }
+    }
+
+    /// Works the lifetime numbers out again from the given matches, after one
+    /// of them was deleted.
+    func rebuild(from matches: [MatchRecord]) {
+        totals = Totals(
+            played: 0, won: 0, darts: 0, points: 0, s180: 0, s140: 0, s100: 0,
+            bestAverage: 0, bestCheckout: 0, checkoutAttempts: 0, checkoutHits: 0,
+            firstNinePoints: 0, firstNineDarts: 0, bestLeg: 0
+        )
+        let key = PlayerName.key(name)
+        for match in matches {
+            let stats = match.stats
+            for (i, player) in match.playerNames.enumerated() where i < stats.count && PlayerName.key(player) == key {
+                record(
+                    stats: stats[i],
+                    won: match.playerNames.count > 1 && match.winnerIndex == i,
+                    includeScoring: match.mode == .standard
+                )
+            }
+        }
     }
 
     /// Folds a completed match's stats into this profile's lifetime aggregates.

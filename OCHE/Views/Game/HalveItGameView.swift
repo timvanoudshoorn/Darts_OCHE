@@ -39,12 +39,30 @@ struct HalveItGameView: View {
                     winnerIndex: engine.winnerIndex,
                     dartLog: engine.dartLog,
                     extraInfo: { i in "\(engine.scores[i]) pts" },
+                    onUndo: {
+                        engine.undo()
+                        showGameOver = false
+                    },
                     config: config
                 )
             } else {
                 gameBody
             }
         }
+        .tvScoreboard(tvScore)
+        .keepsMatch(engine.current, isOver: engine.isGameOver, mode: .halveIt, config: config)
+    }
+
+    private var tvScore: TVScore {
+        TVScore(
+            title: "Halve-It · Target \(engine.currentTarget.label)",
+            rows: engine.players.indices.map { i in
+                TVScore.Row(name: engine.players[i].name, value: "\(engine.scores[i])", note: "")
+            },
+            active: engine.currentPlayerIndex,
+            darts: engine.currentTurnDarts,
+            winner: engine.winnerIndex
+        )
     }
 
     private var gameBody: some View {
@@ -99,12 +117,13 @@ struct HalveItGameView: View {
                 }
 
                 if currentInput == .visitTotal {
-                    GameBoard(hits: engine.currentTurnDarts, targetSegment: boardTarget)
                     ManualVisitPad(
                         accent: accent,
                         title: "Round score",
                         isValid: { engine.canScore($0) },
                         quickTotals: [0, 20, 40, 60, 80, 100, 120, 180],
+                        boardHits: engine.currentTurnDarts,
+                        boardTarget: boardTarget,
                         onSubmit: submitVisit
                     )
                 } else {

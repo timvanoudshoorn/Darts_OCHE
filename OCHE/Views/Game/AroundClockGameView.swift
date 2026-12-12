@@ -23,12 +23,30 @@ struct AroundClockGameView: View {
                     winnerIndex: engine.winnerIndex,
                     dartLog: engine.dartLog,
                     extraInfo: { i in targetLabel(for: i) },
+                    onUndo: {
+                        engine.undo()
+                        showGameOver = false
+                    },
                     config: config
                 )
             } else {
                 gameBody
             }
         }
+        .tvScoreboard(tvScore)
+        .keepsMatch(engine.current, isOver: engine.isGameOver, mode: .aroundTheClock, config: config)
+    }
+
+    private var tvScore: TVScore {
+        TVScore(
+            title: "Around the Clock",
+            rows: engine.players.indices.map { i in
+                TVScore.Row(name: engine.players[i].name, value: shortTargetLabel(for: i), note: "\(engine.progress[i]) of \(engine.sequence.count)")
+            },
+            active: engine.currentPlayerIndex,
+            darts: engine.currentTurnDarts,
+            winner: engine.winnerIndex
+        )
     }
 
     private var gameBody: some View {

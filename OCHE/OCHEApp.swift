@@ -3,6 +3,7 @@ import SwiftData
 
 @main
 struct OCHEApp: App {
+    @UIApplicationDelegateAdaptor(OcheAppDelegate.self) private var appDelegate
     @StateObject private var settings: SettingsStore
 
     init() {

@@ -7,6 +7,8 @@ final class SpeechCaller {
     static let shared = SpeechCaller()
 
     var isEnabled = true
+    /// 0 to 1, from Settings.
+    var volume: Float = 1
 
     private var player: AVAudioPlayer?
 
@@ -30,6 +32,7 @@ final class SpeechCaller {
         guard isEnabled, let url = Bundle.main.url(forResource: clip, withExtension: "mp3") else { return }
         player?.stop()
         player = try? AVAudioPlayer(contentsOf: url)
+        player?.volume = volume
         player?.play()
     }
 }

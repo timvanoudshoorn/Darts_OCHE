@@ -48,6 +48,19 @@ struct Practice170GameView: View {
                 gameBody
             }
         }
+        .tvScoreboard(tvScore)
+    }
+
+    private var tvScore: TVScore {
+        TVScore(
+            title: "170 Practice · \(engine.sharedScore) left",
+            rows: engine.players.indices.map { i in
+                TVScore.Row(name: engine.players[i].name, value: "\(engine.roundsFinished(for: i))", note: "finished")
+            },
+            active: engine.currentPlayerIndex,
+            darts: engine.currentTurnDarts,
+            winner: nil
+        )
     }
 
     private var gameBody: some View {
@@ -63,6 +76,7 @@ struct Practice170GameView: View {
                     onUndo: { engine.undo() },
                     onSettings: { showSettings = true },
                     onQuit: { endSession() },
+                    resumable: false,
                     inputMode: inputBinding,
                     inputPlayer: engine.currentPlayer.name,
                     inputLocked: !engine.currentTurnDarts.isEmpty
@@ -99,8 +113,7 @@ struct Practice170GameView: View {
                 }
 
                 if currentInput == .visitTotal {
-                    GameBoard(hits: engine.currentTurnDarts)
-                    ManualVisitPad(accent: accent, isValid: { VisitDecomposer.isPossible(total: $0) }, onSubmit: submitVisit)
+                    ManualVisitPad(accent: accent, isValid: { VisitDecomposer.isPossible(total: $0) }, boardHits: engine.currentTurnDarts, onSubmit: submitVisit)
                 } else {
                     GameBoard(hits: engine.currentTurnDarts)
 

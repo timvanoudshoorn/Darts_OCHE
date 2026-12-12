@@ -27,12 +27,30 @@ struct KillerGameView: View {
                     winnerIndex: engine.winnerIndex,
                     dartLog: engine.dartLog,
                     extraInfo: { i in "\(engine.lives(for: i)) lives" },
+                    onUndo: {
+                        engine.undo()
+                        showGameOver = false
+                    },
                     config: config
                 )
             } else {
                 gameBody
             }
         }
+        .tvScoreboard(tvScore)
+        .keepsMatch(engine.current, isOver: engine.isGameOver, mode: .killer, config: config)
+    }
+
+    private var tvScore: TVScore {
+        TVScore(
+            title: "Killer",
+            rows: engine.players.indices.map { i in
+                TVScore.Row(name: engine.players[i].name, value: "\(engine.lives(for: i))", note: engine.assignedNumber(for: i).map { "Number \($0)" } ?? "No number yet")
+            },
+            active: engine.currentPlayerIndex,
+            darts: engine.currentTurnDarts,
+            winner: engine.winnerIndex
+        )
     }
 
     private var gameBody: some View {

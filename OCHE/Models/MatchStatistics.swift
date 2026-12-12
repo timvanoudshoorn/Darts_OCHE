@@ -11,8 +11,8 @@ import Foundation
 ///   the turn is marked `isBust`, in which case the turn contributes **0**
 ///   (the score reverted, so nothing was actually scored).
 /// - `threeDartAverage = totalScoredPoints / totalDartsThrown * 3`
-/// - `firstNineAverage` is the same formula restricted to `turnIndex < 3`
-///   (the player's first three turns, i.e. up to their first 9 darts).
+/// - `firstNineAverage` is the same formula restricted to the player's first
+///   three turns of each leg (up to 9 darts per leg).
 /// - `checkoutPercentage = checkoutHits / checkoutAttempts * 100`, where a
 ///   "checkout attempt" is any dart thrown while the remaining score had a
 ///   possible double-out finish.
@@ -125,7 +125,10 @@ struct MatchStatistics: Equatable, Codable {
         var firstNinePoints = 0
         var firstNineDarts = 0
 
-        for (turnIndex, darts) in turns {
+        // Turns seen so far in each leg, for the first-9 average.
+        var turnsInLeg: [Int: Int] = [:]
+
+        for (_, darts) in turns {
             let bust = darts.contains { $0.isBust }
             let turnPoints = bust ? 0 : darts.reduce(0) { $0 + $1.dart.points }
 
@@ -140,7 +143,10 @@ struct MatchStatistics: Equatable, Codable {
             if turnPoints >= 140 { oneFortyPlus += 1 }
             if turnPoints >= 100 { oneHundredPlus += 1 }
 
-            if turnIndex < 3 {
+            let leg = darts.first?.leg ?? 0
+            let turnOfLeg = turnsInLeg[leg, default: 0]
+            turnsInLeg[leg] = turnOfLeg + 1
+            if turnOfLeg < 3 {
                 firstNinePoints += turnPoints
                 firstNineDarts += darts.count
             }
@@ -151,7 +157,13 @@ struct MatchStatistics: Equatable, Codable {
         // busted darts still count, they were still thrown during that leg.
         var bestLegDarts: Int? = nil
         var dartsSinceLastCheckout = 0
+        var countedLeg: Int? = nil
         for entry in entries {
+            // Darts from a leg someone else won do not count towards the next.
+            if entry.leg != countedLeg {
+                countedLeg = entry.leg
+                dartsSinceLastCheckout = 0
+            }
             dartsSinceLastCheckout += 1
             if entry.isCheckoutHit {
                 bestLegDarts = bestLegDarts.map { min($0, dartsSinceLastCheckout) } ?? dartsSinceLastCheckout

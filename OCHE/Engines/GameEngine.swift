@@ -6,6 +6,8 @@ struct GamePlayer: Codable, Equatable, Hashable, Identifiable {
     var id: UUID = UUID()
     var name: String
     var profileID: UUID? = nil
+    /// Set for the computer opponent.
+    var botLevel: BotLevel? = nil
 }
 
 /// One dart thrown during a match, tagged with who threw it and when.
@@ -24,6 +26,9 @@ struct DartLogEntry: Codable, Equatable {
     var isCheckoutAttempt: Bool = false
     /// True if this dart resulted in the player finishing (winning the leg).
     var isCheckoutHit: Bool = false
+    /// Which leg of a match this dart belongs to, counting from 0. `nil` in
+    /// modes without legs and in matches saved before legs existed.
+    var leg: Int? = nil
 }
 
 extension Array where Element == DartLogEntry {
@@ -160,6 +165,12 @@ class GameEngineBase<State: Codable & Equatable>: ObservableObject {
     /// Read-only access for views; subclasses expose typed computed properties
     /// on top of this.
     var current: State { state }
+
+    /// Replaces the state with a saved one. There is no undo past this point.
+    func restore(_ saved: State) {
+        state = saved
+        resetHistory()
+    }
 
     func resetHistory() {
         history.removeAll()

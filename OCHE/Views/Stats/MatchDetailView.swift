@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 /// Turn-by-turn breakdown of a completed match, built purely from the
 /// persisted dart log. There's no "remaining score" column — `DartLogEntry`
@@ -6,6 +7,12 @@ import SwiftUI
 /// require a full per-mode engine replay, which is out of scope here.
 struct MatchDetailView: View {
     let match: MatchRecord
+
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmDelete = false
+    /// Deleting waits until this screen is gone: it still reads the match.
+    @State private var deleteOnLeave = false
 
     var body: some View {
         ZStack {
@@ -25,6 +32,39 @@ struct MatchDetailView: View {
         }
         .navigationTitle(match.mode.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { confirmDelete = true } label: {
+                    Image(systemName: "trash")
+                }
+                .accessibilityLabel("Delete this match")
+            }
+        }
+        .confirmationDialog("Delete this match?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete Match", role: .destructive) {
+                deleteOnLeave = true
+                dismiss()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("It no longer counts in anyone's stats. This cannot be undone.")
+        }
+        .onDisappear {
+            if deleteOnLeave { delete() }
+        }
+    }
+
+    private func delete() {
+        let keys = Set(match.playerNames.map(PlayerName.key))
+        let id = match.id
+        let remaining = ((try? modelContext.fetch(FetchDescriptor<MatchRecord>())) ?? [])
+            .filter { $0.id != id }
+        modelContext.delete(match)
+        let profiles = (try? modelContext.fetch(FetchDescriptor<PlayerProfile>())) ?? []
+        for profile in profiles where keys.contains(PlayerName.key(profile.name)) {
+            profile.rebuild(from: remaining)
+        }
+        try? modelContext.save()
     }
 
     private var header: some View {
@@ -41,7 +81,9 @@ struct MatchDetailView: View {
     private func playerBreakdown(_ i: Int) -> some View {
         let name = match.playerNames[i]
         let isWinner = i == match.winnerIndex
-        let turns = match.dartLog.groupedByTurn(playerIndex: i)
+        let log = match.dartLog
+        let turns = log.groupedByTurn(playerIndex: i)
+        let hasLegs = log.contains { ($0.leg ?? 0) > 0 }
 
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -61,7 +103,15 @@ struct MatchDetailView: View {
                     .foregroundStyle(Theme.textSecondary)
             } else {
                 VStack(spacing: 6) {
-                    ForEach(turns, id: \.turnIndex) { turn in
+                    ForEach(Array(turns.enumerated()), id: \.element.turnIndex) { index, turn in
+                        let leg = turn.darts.first?.leg ?? 0
+                        if hasLegs, index == 0 || (turns[index - 1].darts.first?.leg ?? 0) != leg {
+                            Text("LEG \(leg + 1)")
+                                .font(OcheFont.label(11))
+                                .foregroundStyle(Theme.accent)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, 4)
+                        }
                         turnRow(turn.turnIndex, turn.darts)
                     }
                 }

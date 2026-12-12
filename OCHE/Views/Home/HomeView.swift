@@ -11,6 +11,7 @@ struct HomeView: View {
     @State private var showSettings = false
     @State private var boardLanded = false
     @State private var lastPlayed: (mode: GameMode, snapshot: SetupMemory.Snapshot)? = nil
+    @State private var unfinished: SavedMatch? = nil
 
     /// Surfaced on the home footer so a freshly sideloaded build is provably
     /// the new one (reads CFBundleShortVersionString / CFBundleVersion).
@@ -28,18 +29,23 @@ struct HomeView: View {
             FitOrScroll { menu }
         }
         .onAppear {
-            lastPlayed = SetupMemory.lastPlayed()
+            reload()
             if reduceMotion {
                 boardLanded = true
             } else {
                 withAnimation(.spring(response: 0.9, dampingFraction: 0.75)) { boardLanded = true }
             }
         }
-        .onChange(of: router.path.count) { _ in lastPlayed = SetupMemory.lastPlayed() }
+        .onChange(of: router.path.count) { _ in reload() }
         // "Delete All Stats and Players" also forgets the rematch.
-        .sheet(isPresented: $showSettings, onDismiss: { lastPlayed = SetupMemory.lastPlayed() }) {
+        .sheet(isPresented: $showSettings, onDismiss: reload) {
             SettingsSheet()
         }
+    }
+
+    private func reload() {
+        lastPlayed = SetupMemory.lastPlayed()
+        unfinished = SavedMatch.load()
     }
 
     private var menu: some View {
@@ -100,7 +106,11 @@ struct HomeView: View {
             }
             .buttonStyle(SquashButtonStyle())
 
-            if let lastPlayed {
+            // An unfinished match takes the rematch's place, so the screen
+            // stays the same height.
+            if let unfinished {
+                resumeCard(unfinished)
+            } else if let lastPlayed {
                 rematchCard(lastPlayed.mode, lastPlayed.snapshot)
             }
 
@@ -165,7 +175,8 @@ struct HomeView: View {
     }
 
     private func rematchCard(_ mode: GameMode, _ snapshot: SetupMemory.Snapshot) -> some View {
-        let names = PlayerName.resolve(snapshot.names)
+        let people = PlayerName.resolve(snapshot.names)
+        let names = snapshot.config.botLevel == nil ? people : people + [DartBot.name]
         let title = mode == .standard ? "\(snapshot.config.startingScore)" : mode.title
 
         return Button { rematch(mode, snapshot) } label: {
@@ -201,17 +212,59 @@ struct HomeView: View {
         .accessibilityLabel("Rematch: \(title), \(names.joined(separator: ", "))")
     }
 
+    private func resumeCard(_ saved: SavedMatch) -> some View {
+        let names = saved.config.players.map(\.name)
+        let title = saved.mode == .standard ? "\(saved.config.startingScore)" : saved.mode.title
+
+        return HStack(spacing: 0) {
+            Button {
+                var config = saved.config
+                config.resumeID = saved.id
+                router.path.append(Route.play(saved.mode, config))
+            } label: {
+                HStack(spacing: Spacing.md) {
+                    Image(systemName: "play.circle.fill")
+                        .symbolFont(32)
+                        .foregroundStyle(Theme.accent)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Continue \(title)")
+                            .font(OcheFont.heading(20))
+                            .foregroundStyle(Theme.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Text(names.joined(separator: " · "))
+                            .font(OcheFont.body(13))
+                            .foregroundStyle(Theme.textSecondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: Spacing.sm)
+                }
+                .padding(Spacing.lg)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(SquashButtonStyle())
+
+            Button {
+                SavedMatch.clear()
+                unfinished = nil
+            } label: {
+                Image(systemName: "xmark")
+                    .symbolFont(14, weight: .bold)
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(width: 48, height: 48)
+            }
+            .accessibilityLabel("Delete the unfinished match")
+        }
+        .cardStyle(cornerRadius: Corner.xl, isHighlighted: true, highlightColor: Theme.accent)
+    }
+
     /// Starts the last game again without going through setup.
     private func rematch(_ mode: GameMode, _ snapshot: SetupMemory.Snapshot) {
         var config = snapshot.config
         let names = PlayerName.resolve(snapshot.names)
-        config.players = names.map { GamePlayer(name: $0) }
-        config.playerInputModes = names.map { PlayerPreferences.inputMode(for: $0) ?? .perDart }
-        if snapshot.throwForBull, names.count > 1 {
-            router.path.append(Route.bullThrow(mode, config))
-        } else {
-            router.path.append(Route.play(mode, config))
-        }
+        config.seat(names, inputModes: names.map { PlayerPreferences.inputMode(for: $0) ?? .perDart })
+        config.startMethod = snapshot.startMethod
+        router.startMatch(mode: mode, config: config)
     }
 }
 

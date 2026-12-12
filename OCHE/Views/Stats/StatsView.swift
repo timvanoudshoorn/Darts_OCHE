@@ -34,10 +34,21 @@ struct StatsView: View {
                     .font(OcheFont.heading(32))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
+                if profiles.count > 1 {
+                    NavigationLink(destination: RivalsView()) {
+                        Text("Rivals")
+                            .font(OcheFont.bodyBold(14))
+                            .foregroundStyle(Theme.onAccent)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                            .background(Capsule().fill(Theme.accent))
+                    }
+                    .buttonStyle(SquashButtonStyle())
+                }
                 // Matches are saved even when nobody entered a name, so this
                 // does not depend on there being profiles.
                 if !matches.isEmpty {
-                    NavigationLink(destination: matchList) {
+                    NavigationLink(destination: MatchListView()) {
                         Text("All matches")
                             .font(OcheFont.bodyBold(14))
                             .foregroundStyle(Theme.textPrimary)
@@ -249,60 +260,5 @@ struct StatsView: View {
         }
         .padding(Spacing.md)
         .cardStyle(cornerRadius: Corner.xxl)
-    }
-
-    // MARK: Past matches
-
-    private var matchList: some View {
-        ZStack {
-            AmbientBackground()
-
-            ScrollView {
-                VStack(spacing: 10) {
-                    ForEach(matches.prefix(15), id: \.id) { match in
-                        NavigationLink(destination: MatchDetailView(match: match)) {
-                            matchRow(match)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(20)
-            }
-        }
-        .navigationTitle("Matches")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func matchRow(_ match: MatchRecord) -> some View {
-        HStack(spacing: 12) {
-            Capsule()
-                .fill(match.mode.accentColor)
-                .frame(width: 4, height: 38)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(match.mode.title)
-                    .font(OcheFont.bodyBold(15))
-                    .foregroundStyle(Theme.textPrimary)
-                Text(match.playerNames.joined(separator: " vs "))
-                    .font(OcheFont.body(12))
-                    .foregroundStyle(Theme.textSecondary)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                if let winnerIndex = match.winnerIndex, winnerIndex < match.playerNames.count {
-                    Text(match.playerNames[winnerIndex])
-                        .font(OcheFont.bodyBold(13))
-                        .foregroundStyle(match.mode.accentColor)
-                }
-                Text(match.date.formatted(date: .abbreviated, time: .shortened))
-                    .font(OcheFont.body(11))
-                    .foregroundStyle(Theme.textTertiary)
-            }
-            Image(systemName: "chevron.right")
-                .symbolFont(12, weight: .bold)
-                .foregroundStyle(Theme.textTertiary)
-        }
-        .padding(Spacing.md)
-        .cardStyle(cornerRadius: Corner.md)
     }
 }

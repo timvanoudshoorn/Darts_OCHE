@@ -12,7 +12,13 @@ struct SetupView: View {
     /// Scoring input picked in this setup, by player index. Anyone not listed
     /// uses what they chose in earlier games (see `PlayerPreferences`).
     @State private var chosenModes: [Int: InputMode] = [:]
-    @State private var throwForBull: Bool
+    @State private var startMethod: StartMethod
+    /// While a player is being dragged: where the drag began and where that
+    /// player is now.
+    @State private var drag: (from: Int, at: Int)? = nil
+    @State private var rowHeight: CGFloat = 68
+    /// The name field being typed in.
+    @FocusState private var focusedName: Int?
 
     /// Known players, most active first, offered as one-tap chips.
     @Query(sort: \PlayerProfile.totalMatchesPlayed, order: .reverse)
@@ -20,17 +26,17 @@ struct SetupView: View {
 
     init(mode: GameMode) {
         self.mode = mode
-        // Start from the last setup of this mode, so a rematch next time is
-        // just START. Otherwise empty fields with "Player N" as placeholder:
-        // typing a name needs no deleting first.
+        // Options come from the last game of this mode; the players from the
+        // last game of any mode, because the same people are still standing
+        // there. With neither, empty fields with "Player N" as placeholder.
         let last = SetupMemory.load(mode)
-        var names = last?.names ?? ["", ""]
+        var names = SetupMemory.lastPlayed()?.snapshot.names ?? last?.names ?? ["", ""]
         let range = mode.playerRange
         while names.count < range.lowerBound { names.append("") }
         if names.count > range.upperBound { names = Array(names.prefix(range.upperBound)) }
         _playerNames = State(initialValue: names)
         _config = State(initialValue: last?.config ?? GameLaunchConfig())
-        _throwForBull = State(initialValue: last?.throwForBull ?? true)
+        _startMethod = State(initialValue: last?.startMethod ?? .bullOff)
     }
 
     private var canAddPlayer: Bool { playerNames.count < mode.playerRange.upperBound }
@@ -45,14 +51,15 @@ struct SetupView: View {
                     playersSection
                     optionsSection
 
-                    if playerNames.count > 1 {
-                        bullThrowSection
+                    if !startOptions.isEmpty {
+                        whoStartsSection
                     }
 
                 }
                 .padding(.horizontal, Spacing.xl)
                 .padding(.vertical, Spacing.sm)
             }
+            .scrollDismissesKeyboard(.immediately)
         }
         // Pinned, so starting never needs scrolling.
         .safeAreaInset(edge: .bottom) { startButton }
@@ -77,31 +84,43 @@ struct SetupView: View {
 
     private func start() {
         let names = PlayerName.resolve(playerNames)
-        config.players = names.map { GamePlayer(name: $0) }
-        config.playerInputModes = playerNames.indices.map { inputMode(for: $0) }
+        config.seat(names, inputModes: playerNames.indices.map { inputMode(for: $0) })
         if supportsTypedTotals {
             // Remember each named player's choice for every future game.
             for i in names.indices where !PlayerName.isPlaceholder(names[i]) {
                 PlayerPreferences.setInputMode(inputMode(for: i), for: names[i])
             }
         }
-        SetupMemory.save(mode, names: playerNames.map(PlayerName.clean), config: config, throwForBull: throwForBull)
-        if throwForBull, playerNames.count > 1 {
-            router.path.append(Route.bullThrow(mode, config))
-        } else {
-            router.path.append(Route.play(mode, config))
-        }
+        // The wish is remembered; `startMatch` adjusts it if it cannot work.
+        config.startMethod = startMethod
+        SetupMemory.save(mode, names: playerNames.map(PlayerName.clean), config: config)
+        router.startMatch(mode: mode, config: config)
     }
 
     // MARK: Players
 
     private var playersSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionHeader("Players")
+            HStack {
+                sectionHeader("Players")
+                Spacer()
+                if playerNames.count > 1 {
+                    Button(action: shuffle) {
+                        Label("Shuffle", systemImage: "shuffle")
+                            .font(OcheFont.bodyBold(14))
+                            .foregroundStyle(Theme.accent)
+                            .frame(minHeight: 28)
+                    }
+                    .accessibilityHint("Puts the players in a random order")
+                }
+            }
 
             ForEach(playerNames.indices, id: \.self) { i in
                 VStack(alignment: .leading, spacing: 8) {
                 HStack {
+                    if canDrag {
+                        dragHandle(i)
+                    }
                     // Their photo or colour as soon as the name is known.
                     PlayerAvatar(name: PlayerName.clean(playerNames[i]).isEmpty ? "\(i + 1)" : playerNames[i], size: 34)
                     TextField("Player \(i + 1)", text: nameBinding(i))
@@ -109,7 +128,11 @@ struct SetupView: View {
                         .textFieldStyle(.plain)
                         .textInputAutocapitalization(.words)
                         .autocorrectionDisabled()
-                        .submitLabel(.done)
+                        .submitLabel(i < playerNames.count - 1 ? .next : .done)
+                        .focused($focusedName, equals: i)
+                        .onSubmit {
+                            focusedName = i < playerNames.count - 1 ? i + 1 : nil
+                        }
                         .foregroundStyle(Theme.textPrimary)
 
                     if supportsTypedTotals {
@@ -134,30 +157,139 @@ struct SetupView: View {
                 }
                 }
                 .padding(Spacing.md)
-                .cardStyle(cornerRadius: Corner.md)
+                .cardStyle(cornerRadius: Corner.md, isHighlighted: drag?.at == i, highlightColor: Theme.accent)
+                .background(GeometryReader { geo in
+                    Color.clear.onAppear { rowHeight = geo.size.height }
+                })
             }
 
-            if canAddPlayer {
-                Button {
-                    playerNames.append("")
-                } label: {
-                    HStack {
-                        Image(systemName: "plus.circle.fill")
-                        Text("Add Player")
-                            .font(OcheFont.bodyBold(15))
+            HStack(spacing: 10) {
+                if canAddPlayer {
+                    Button {
+                        playerNames.append("")
+                    } label: {
+                        HStack {
+                            Image(systemName: "plus.circle.fill")
+                            Text("Add Player")
+                                .font(OcheFont.bodyBold(15))
+                        }
+                        .foregroundStyle(Theme.accent)
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                        .background(RoundedRectangle(cornerRadius: Corner.md).strokeBorder(Theme.accent.opacity(0.4), lineWidth: 1.5, antialiased: true))
                     }
-                    .foregroundStyle(Theme.accent)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, Spacing.md)
-                    .background(RoundedRectangle(cornerRadius: Corner.md).strokeBorder(Theme.accent.opacity(0.4), lineWidth: 1.5, antialiased: true))
+                    .buttonStyle(SquashButtonStyle())
                 }
-                .buttonStyle(SquashButtonStyle())
+                if mode == .standard {
+                    computerMenu
+                }
             }
 
             if !suggestions.isEmpty {
                 knownPlayers
             }
         }
+    }
+
+    /// A new random throwing order.
+    private func shuffle() {
+        reorder(Array(playerNames.indices).shuffled())
+    }
+
+    /// Puts the players in a new order; chosen input modes move along.
+    private func reorder(_ order: [Int]) {
+        var modes: [Int: InputMode] = [:]
+        for (new, old) in order.enumerated() { modes[new] = chosenModes[old] }
+        withAnimation(Motion.settle) {
+            playerNames = order.map { playerNames[$0] }
+            chosenModes = modes
+        }
+    }
+
+    // MARK: Dragging into order
+
+    /// Only with "In Order" does the list order decide who starts.
+    private var canDrag: Bool {
+        playerNames.count > 1 && startOptions.contains(.inOrder) && startMethod == .inOrder
+    }
+
+    private func dragHandle(_ index: Int) -> some View {
+        Image(systemName: "line.3.horizontal")
+            .symbolFont(18, weight: .bold)
+            .foregroundStyle(Theme.textSecondary)
+            .frame(width: 32, height: 44)
+            .contentShape(Rectangle())
+            // High priority, or the screen scrolls instead.
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 2, coordinateSpace: .global)
+                    .onChanged { value in
+                        let current = drag ?? (from: index, at: index)
+                        // Rows are spaced 12 apart.
+                        let steps = Int((value.translation.height / (rowHeight + 12)).rounded())
+                        let target = min(max(current.from + steps, 0), playerNames.count - 1)
+                        if target != current.at {
+                            move(current.at, to: target)
+                            HapticManager.shared.dartThrown()
+                        }
+                        drag = (from: current.from, at: target)
+                    }
+                    .onEnded { _ in drag = nil }
+            )
+            .accessibilityLabel("Order of player \(index + 1)")
+            .accessibilityHint("Swipe up or down to move")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: if index > 0 { move(index, to: index - 1) }
+                case .decrement: if index < playerNames.count - 1 { move(index, to: index + 1) }
+                @unknown default: break
+                }
+            }
+    }
+
+    private func move(_ from: Int, to: Int) {
+        var order = Array(playerNames.indices)
+        order.insert(order.remove(at: from), at: to)
+        reorder(order)
+    }
+
+    /// Adds the computer as an opponent, at a chosen level.
+    private var computerMenu: some View {
+        Menu {
+            Picker("Computer opponent", selection: botBinding) {
+                Text("No computer").tag(BotLevel?.none)
+                ForEach(BotLevel.allCases, id: \.self) { level in
+                    Text(level.title).tag(BotLevel?.some(level))
+                }
+            }
+        } label: {
+            HStack {
+                Image(systemName: "cpu")
+                Text(config.botLevel.map { "CPU: \($0.title)" } ?? "Computer")
+                    .font(OcheFont.bodyBold(15))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(config.botLevel == nil ? Theme.accent : Theme.onAccent)
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .background(RoundedRectangle(cornerRadius: Corner.md).fill(config.botLevel == nil ? Color.clear : Theme.accent))
+            .overlay(RoundedRectangle(cornerRadius: Corner.md).strokeBorder(Theme.accent.opacity(0.4), lineWidth: 1.5))
+        }
+        .accessibilityLabel("Computer opponent")
+        .accessibilityValue(config.botLevel?.title ?? "Off")
+    }
+
+    private var botBinding: Binding<BotLevel?> {
+        Binding(
+            get: { config.botLevel },
+            set: { level in
+                // Turning it on takes the place of an empty second seat.
+                if config.botLevel == nil, level != nil {
+                    while playerNames.count > 1, PlayerName.clean(playerNames[playerNames.count - 1]).isEmpty {
+                        chosenModes[playerNames.count - 1] = nil
+                        playerNames.removeLast()
+                    }
+                }
+                config.botLevel = level
+            }
+        )
     }
 
     // MARK: Known players
@@ -230,14 +362,41 @@ struct SetupView: View {
 
     // MARK: Throw for the bull
 
-    private var bullThrowSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            sectionHeader("Throw Order")
-            toggleRow(
-                "Throw for the Bull",
-                isOn: $throwForBull,
-                subtitle: "Each player throws one dart at the bull — closest goes first"
-            )
+    private var startOptions: [StartMethod] {
+        StartMethod.options(
+            mode: mode,
+            players: playerNames.count + (config.botLevel == nil ? 0 : 1),
+            hasBot: config.botLevel != nil
+        )
+    }
+
+    private var whoStartsSection: some View {
+        let selected = startOptions.contains(startMethod) ? startMethod : .random
+        return VStack(alignment: .leading, spacing: 8) {
+            sectionHeader("Who Starts")
+            HStack(spacing: 6) {
+                ForEach(startOptions, id: \.self) { method in
+                    let on = method == selected
+                    Button { startMethod = method } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: method.icon)
+                                .symbolFont(17, weight: .bold)
+                            Text(method.title)
+                                .font(OcheFont.bodyBold(13))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .background(RoundedRectangle(cornerRadius: Corner.md).fill(on ? Theme.accent : Theme.surface))
+                        .foregroundStyle(on ? Theme.onAccent : Theme.textPrimary)
+                    }
+                    .buttonStyle(SquashButtonStyle())
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            Text(selected.explanation)
+                .font(OcheFont.body(13))
+                .foregroundStyle(Theme.textSecondary)
         }
     }
 
@@ -253,6 +412,12 @@ struct SetupView: View {
                     scoreChoice(301)
                     scoreChoice(501)
                     scoreChoice(701)
+                }
+                if playerNames.count > 1 || config.botLevel != nil {
+                    HStack(spacing: 12) {
+                        lengthMenu("Legs", value: $config.legsToWin, choices: [1, 2, 3, 4, 5])
+                        lengthMenu("Sets", value: $config.setsToWin, choices: [1, 2, 3, 4, 5])
+                    }
                 }
             }
 
@@ -338,6 +503,37 @@ struct SetupView: View {
                 .foregroundStyle(isSelected ? Theme.accent : Theme.textSecondary)
         }
         .buttonStyle(SquashButtonStyle())
+    }
+
+    /// "Legs: first to 3". The value is how many are needed to win.
+    private func lengthMenu(_ title: String, value: Binding<Int>, choices: [Int]) -> some View {
+        Menu {
+            Picker(title, selection: value) {
+                ForEach(choices, id: \.self) { n in
+                    Text("First to \(n)").tag(n)
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(OcheFont.bodyBold(15))
+                    .foregroundStyle(Theme.textSecondary)
+                Spacer(minLength: 4)
+                Text("First to \(value.wrappedValue)")
+                    .font(OcheFont.bodyBold(15))
+                    .foregroundStyle(Theme.accent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Image(systemName: "chevron.up.chevron.down")
+                    .symbolFont(11, weight: .bold)
+                    .foregroundStyle(Theme.textTertiary)
+            }
+            .padding(.horizontal, Spacing.md)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .cardStyle(cornerRadius: Corner.md)
+        }
+        .accessibilityLabel("\(title) to win")
+        .accessibilityValue("First to \(value.wrappedValue)")
     }
 
     private func sectionHeader(_ title: String) -> some View {

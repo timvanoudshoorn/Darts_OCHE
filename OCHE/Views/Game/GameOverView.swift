@@ -18,14 +18,25 @@ struct GameOverView: View {
     /// pushes a fresh match with `config`, "Home" pops to root.
     var onPlayAgain: (() -> Void)? = nil
     var onHome: (() -> Void)? = nil
+    /// Goes back into the match with the last dart taken back, for when the
+    /// winning dart was entered wrong. `nil` hides the button.
+    var onUndo: (() -> Void)? = nil
     var config: GameLaunchConfig
 
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject private var router: AppRouter
     @State private var saved = false
+    /// What saving this result changed, so Undo can take it back.
+    @State private var savedRecord: MatchRecord? = nil
+    @State private var changedProfiles: [(profile: PlayerProfile, before: PlayerProfile.Totals?)] = []
+    @State private var tournamentBefore: Tournament? = nil
     @State private var revealed = false
     /// Which player's stats the tabs currently show (defaults to the winner).
     @State private var selected: Int? = nil
+    /// The result as a picture, made once when the screen appears.
+    @State private var shareImage: UIImage? = nil
+    @Query private var profiles: [PlayerProfile]
+    @Query private var matches: [MatchRecord]
 
     private var stats: [MatchStatistics] {
         players.indices.map { MatchStatistics.compute(from: dartLog, playerIndex: $0) }
@@ -59,9 +70,30 @@ struct GameOverView: View {
                     .allowsHitTesting(false)
             }
         }
+        .overlay(alignment: .topLeading) {
+            if onUndo != nil {
+                Button(action: undo) {
+                    Image(systemName: "arrow.uturn.backward")
+                        .symbolFont(16, weight: .bold)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(Theme.surface))
+                        .overlay(Circle().strokeBorder(Theme.stroke, lineWidth: 1.5))
+                        .foregroundStyle(Theme.textPrimary)
+                }
+                .buttonStyle(SquashButtonStyle())
+                .padding(.leading, Spacing.lg)
+                .padding(.top, Spacing.sm)
+                .accessibilityLabel("Undo the last dart and go back to the match")
+            }
+        }
         .navigationBarBackButtonHidden(true)
         .onAppear {
             saveResult()
+            if let id = config.tournamentMatch, let winnerIndex {
+                if tournamentBefore == nil { tournamentBefore = router.tournament }
+                router.tournament?.report(id, winner: players[winnerIndex].name)
+            }
+            if shareImage == nil { shareImage = shareCard.render() }
             withAnimation(Motion.bounce) {
                 revealed = true
             }
@@ -72,6 +104,22 @@ struct GameOverView: View {
     private var page: some View {
         VStack(spacing: 10) {
             header
+
+            // A new record is the bigger news than the all-time score.
+            if let record = recordLine {
+                Label(record, systemImage: "star.fill")
+                    .font(OcheFont.bodyBold(15))
+                    .foregroundStyle(Theme.accent)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                    .multilineTextAlignment(.center)
+            } else if let line = rivalryLine {
+                Text(line)
+                    .font(OcheFont.bodyBold(15))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
 
             if players.count > 1 {
                 playerTabs
@@ -84,21 +132,49 @@ struct GameOverView: View {
                 averageComparison
             }
 
+            awardsRow
+
             Spacer(minLength: 0)
 
             HStack(spacing: 10) {
-                Button(action: { (onHome ?? defaultHome)() }) {
-                    Text("HOME")
-                        .font(OcheFont.heading(18))
-                        .frame(width: 110)
-                        .frame(minHeight: 54)
-                        .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.surface))
-                        .overlay(RoundedRectangle(cornerRadius: Corner.xl).strokeBorder(Theme.stroke, lineWidth: 1))
-                        .foregroundStyle(Theme.textPrimary)
+                // A tournament match has one way on: back to the bracket.
+                if config.tournamentMatch == nil {
+                    Button(action: { (onHome ?? defaultHome)() }) {
+                        Text("HOME")
+                            .font(OcheFont.heading(18))
+                            .frame(width: 90)
+                            .frame(minHeight: 54)
+                            .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.surface))
+                            .overlay(RoundedRectangle(cornerRadius: Corner.xl).strokeBorder(Theme.stroke, lineWidth: 1))
+                            .foregroundStyle(Theme.textPrimary)
+                    }
                 }
-                Button(action: { (onPlayAgain ?? defaultPlayAgain)() }) {
-                    Text("PLAY AGAIN")
+                if let shareImage {
+                    ShareLink(
+                        item: Image(uiImage: shareImage),
+                        preview: SharePreview("OCHE result", image: Image(uiImage: shareImage))
+                    ) {
+                        Image(systemName: "square.and.arrow.up")
+                            .symbolFont(19, weight: .bold)
+                            .frame(width: 58)
+                            .frame(minHeight: 54)
+                            .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.surface))
+                            .overlay(RoundedRectangle(cornerRadius: Corner.xl).strokeBorder(Theme.stroke, lineWidth: 1))
+                            .foregroundStyle(Theme.textPrimary)
+                    }
+                    .accessibilityLabel("Share result")
+                }
+                Button {
+                    if config.tournamentMatch != nil {
+                        if !router.path.isEmpty { router.path.removeLast() }
+                    } else {
+                        (onPlayAgain ?? defaultPlayAgain)()
+                    }
+                } label: {
+                    Text(config.tournamentMatch != nil ? "TO THE BRACKET" : "PLAY AGAIN")
                         .font(OcheFont.heading(20))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity, minHeight: 54)
                         .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.accent))
                         .foregroundStyle(Color.black)
@@ -209,6 +285,90 @@ struct GameOverView: View {
         }
     }
 
+    /// "All-time: Tim 12 – 9 Roan", after a duel between two saved players.
+    private var rivalryLine: String? {
+        guard players.count == 2,
+              players.allSatisfy({ $0.botLevel == nil && !PlayerName.isPlaceholder($0.name) }) else { return nil }
+        let (a, b) = (players[0].name, players[1].name)
+        let rivalry = Rivalry.between(a, b, results: matches.map(\.rivalryResult))
+        guard rivalry.played > 1 else { return nil }
+        return "All-time: \(a) \(rivalry.winsA) – \(rivalry.winsB) \(b)"
+    }
+
+    /// "New record for Tim: highest checkout 96".
+    private var recordLine: String? {
+        guard mode == .standard else { return nil }
+        let all = stats
+        for i in rankedIndices where i < all.count {
+            let key = PlayerName.key(players[i].name)
+            guard let before = changedProfiles
+                // New players have no old record; skipping them first also avoids
+                // reading a profile that Undo just deleted.
+                .first(where: { $0.before != nil && PlayerName.key($0.profile.name) == key })?.before else { continue }
+            let records = PersonalBest.records(stats: all[i], before: before)
+            if !records.isEmpty {
+                return "New record for \(players[i].name): \(records.prefix(2).joined(separator: ", "))"
+            }
+        }
+        return nil
+    }
+
+    /// Up to three awards side by side.
+    @ViewBuilder
+    private var awardsRow: some View {
+        let awards = MatchAward.awards(for: dartLog, playerCount: players.count)
+        if !awards.isEmpty {
+            HStack(spacing: 6) {
+                ForEach(awards) { award in
+                    VStack(spacing: 1) {
+                        Image(systemName: award.icon)
+                            .symbolFont(14, weight: .bold)
+                            .foregroundStyle(Theme.accent)
+                        Text(award.title)
+                            .font(OcheFont.bodyBold(13))
+                            .foregroundStyle(Theme.textPrimary)
+                        Text(players[award.playerIndex].name)
+                            .font(OcheFont.body(12))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .padding(.horizontal, 4)
+                    .background(RoundedRectangle(cornerRadius: Corner.md).fill(Theme.surfaceElevated))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(award.title): \(players[award.playerIndex].name), \(award.detail)")
+                }
+            }
+        }
+    }
+
+    /// The shareable picture of this result.
+    private var shareCard: ShareCard {
+        let all = stats
+        let winnerName = winnerIndex.map { players[$0].name }
+        let profile = winnerName.flatMap { profiles.profile(named: $0) }
+        let chosen = profile?.colorHex ?? 0
+        return ShareCard(
+            title: winnerName != nil ? "\(mode.title) winner" : mode.title,
+            headline: winnerName ?? (isDraw ? "Draw" : "Session done"),
+            winnerColor: winnerName.map { chosen != 0 ? chosen : PlayerPalette.automatic(for: $0) },
+            winnerPhoto: profile?.photoData,
+            lines: rankedIndices.map { i in
+                ShareCard.Line(
+                    id: i,
+                    name: players[i].name,
+                    detail: mode == .standard
+                        ? String(format: "avg %.1f", all[i].threeDartAverage)
+                        : (extraInfo(i) ?? ""),
+                    isWinner: i == winnerIndex
+                )
+            },
+            date: Date()
+        )
+    }
+
     /// The next match starts with the next player, as in a real match
     /// where the throw alternates; everyone keeps their input mode.
     private func defaultPlayAgain() {
@@ -302,6 +462,7 @@ struct GameOverView: View {
         let allStats = stats
         let record = MatchRecord(mode: mode, playerNames: players.map(\.name), winnerIndex: winnerIndex, stats: allStats, dartLog: dartLog)
         modelContext.insert(record)
+        savedRecord = record
 
         // Only 301/501 darts are real scoring darts: a Cricket or Killer dart
         // would drag the lifetime 3-dart average around, so other modes only
@@ -312,18 +473,36 @@ struct GameOverView: View {
         let existing = (try? modelContext.fetch(FetchDescriptor<PlayerProfile>())) ?? []
 
         for (i, player) in players.enumerated() where i < allStats.count {
-            // Unnamed guests ("Player 2") are not tracked.
-            guard !PlayerName.isPlaceholder(player.name) else { continue }
+            // Unnamed guests ("Player 2") and the computer are not tracked.
+            guard !PlayerName.isPlaceholder(player.name), player.botLevel == nil else { continue }
             let key = PlayerName.key(player.name)
-            let profile = existing.first { PlayerName.key($0.name) == key } ?? {
+            let known = existing.first { PlayerName.key($0.name) == key }
+            let profile = known ?? {
                 let new = PlayerProfile(name: PlayerName.clean(player.name))
                 modelContext.insert(new)
                 return new
             }()
+            // No "before" means this match created the player.
+            changedProfiles.append((profile, known?.totals))
 
             profile.record(stats: allStats[i], won: canWin && i == winnerIndex, includeScoring: includeScoring)
         }
 
         try? modelContext.save()
+    }
+
+    /// Takes the saved result back and returns to the match.
+    private func undo() {
+        if let savedRecord { modelContext.delete(savedRecord) }
+        for change in changedProfiles {
+            if let before = change.before {
+                change.profile.totals = before
+            } else {
+                modelContext.delete(change.profile)
+            }
+        }
+        try? modelContext.save()
+        if let tournamentBefore { router.tournament = tournamentBefore }
+        onUndo?()
     }
 }

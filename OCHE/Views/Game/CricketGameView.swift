@@ -24,12 +24,30 @@ struct CricketGameView: View {
                     winnerIndex: engine.winnerIndex,
                     dartLog: engine.dartLog,
                     extraInfo: { i in "\(engine.scores[i]) pts" },
+                    onUndo: {
+                        engine.undo()
+                        showGameOver = false
+                    },
                     config: config
                 )
             } else {
                 gameBody
             }
         }
+        .tvScoreboard(tvScore)
+        .keepsMatch(engine.current, isOver: engine.isGameOver, mode: .cricket, config: config)
+    }
+
+    private var tvScore: TVScore {
+        TVScore(
+            title: "Cricket",
+            rows: engine.players.indices.map { i in
+                TVScore.Row(name: engine.players[i].name, value: "\(engine.scores[i])", note: "")
+            },
+            active: engine.currentPlayerIndex,
+            darts: engine.currentTurnDarts,
+            winner: engine.winnerIndex
+        )
     }
 
     private var gameBody: some View {
@@ -79,12 +97,14 @@ struct CricketGameView: View {
                     // reflect what was actually constructed.
                     NumberPadButton(dart: dart, state: cellState(dart), accent: accent, customLabel: n == 25 ? (dart.multiplier == .double ? "D-BULL" : "BULL") : nil) {
                         handleThrow(dart)
+                        multiplier = .single
                     }
                 }
             }
 
             NumberPadButton(dart: Dart.miss, state: .normal, accent: accent, customLabel: "MISS") {
                 handleThrow(Dart.miss)
+                multiplier = .single
             }
         }
     }

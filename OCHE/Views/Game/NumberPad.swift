@@ -37,6 +37,13 @@ struct NumberPad: View {
     /// displayed multiplier).
     var onThrow: (Dart) -> Void
 
+    /// Double and Triple apply to one dart; leaving them on is how a single
+    /// gets entered as a triple by accident.
+    private func throwDart(_ dart: Dart) {
+        onThrow(dart)
+        multiplier = .single
+    }
+
     var body: some View {
         VStack(spacing: Spacing.sm) {
             MultiplierSelector(multiplier: $multiplier)
@@ -56,7 +63,7 @@ struct NumberPad: View {
                     bullKey(Dart(value: 25, multiplier: .single), label: "25")
                     bullKey(Dart(value: 25, multiplier: .double), label: "BULL")
                     NumberPadButton(dart: Dart.miss, state: .normal, accent: accent, customLabel: "MISS", flat: true) {
-                        onThrow(Dart.miss)
+                        throwDart(Dart.miss)
                     }
                 }
             }
@@ -69,13 +76,13 @@ struct NumberPad: View {
     private func numberKey(_ n: Int) -> some View {
         let dart = Dart(value: n, multiplier: multiplier)
         return NumberPadButton(dart: dart, state: stateFor(dart), accent: accent, flat: true) {
-            onThrow(dart)
+            throwDart(dart)
         }
     }
 
     private func bullKey(_ dart: Dart, label: String) -> some View {
         NumberPadButton(dart: dart, state: stateFor(dart), accent: accent, customLabel: label, flat: true) {
-            onThrow(dart)
+            throwDart(dart)
         }
     }
 }

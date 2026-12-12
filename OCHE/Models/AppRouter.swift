@@ -4,8 +4,10 @@ import SwiftUI
 /// Navigation destinations for the single root `NavigationStack`.
 enum Route: Hashable, Codable {
     case modeSelect
+    case tournament
     case setup(GameMode)
     case bullThrow(GameMode, GameLaunchConfig)
+    case pickStarter(GameMode, GameLaunchConfig)
     case play(GameMode, GameLaunchConfig)
 }
 
@@ -14,6 +16,28 @@ enum Route: Hashable, Codable {
 /// bindings through every game view.
 final class AppRouter: ObservableObject {
     @Published var path = NavigationPath()
+    /// The tournament in progress (or just won), kept between launches.
+    @Published var tournament: Tournament? = Tournament.load() {
+        didSet { Tournament.save(tournament) }
+    }
+
+    /// Starts a match, going past the screen that decides who throws first
+    /// when there is something to decide.
+    func startMatch(mode: GameMode, config: GameLaunchConfig) {
+        var config = config
+        let method = StartMethod.resolve(
+            config.startMethod ?? .inOrder,
+            mode: mode,
+            players: config.players.count,
+            hasBot: config.players.contains { $0.botLevel != nil }
+        )
+        config.startMethod = method
+        switch method {
+        case .bullOff: path.append(Route.bullThrow(mode, config))
+        case .coinToss, .random: path.append(Route.pickStarter(mode, config))
+        case .inOrder: path.append(Route.play(mode, config))
+        }
+    }
 
     func popToRoot() {
         path = NavigationPath()

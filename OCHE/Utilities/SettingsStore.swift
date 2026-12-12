@@ -13,6 +13,12 @@ final class SettingsStore: ObservableObject {
     @Published var callerEnabled: Bool {
         didSet { defaults.set(callerEnabled, forKey: Keys.caller); applyToManagers() }
     }
+    @Published var callerVolume: Double {
+        didSet { defaults.set(callerVolume, forKey: Keys.callerVolume); applyToManagers() }
+    }
+    @Published var walkOnEnabled: Bool {
+        didSet { defaults.set(walkOnEnabled, forKey: Keys.walkOn) }
+    }
     @Published var particlesEnabled: Bool {
         didSet { defaults.set(particlesEnabled, forKey: Keys.particles) }
     }
@@ -32,6 +38,8 @@ final class SettingsStore: ObservableObject {
         static let popups = "settings.popupsEnabled"
         static let flash = "settings.flashEnabled"
         static let caller = "settings.callerEnabled"
+        static let walkOn = "settings.walkOnEnabled"
+        static let callerVolume = "settings.callerVolume"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -42,6 +50,8 @@ final class SettingsStore: ObservableObject {
         popupsEnabled = defaults.object(forKey: Keys.popups) as? Bool ?? true
         flashEnabled = defaults.object(forKey: Keys.flash) as? Bool ?? true
         callerEnabled = defaults.object(forKey: Keys.caller) as? Bool ?? true
+        walkOnEnabled = defaults.object(forKey: Keys.walkOn) as? Bool ?? true
+        callerVolume = defaults.object(forKey: Keys.callerVolume) as? Double ?? 1
         applyToManagers()
     }
 
@@ -51,5 +61,6 @@ final class SettingsStore: ObservableObject {
         SoundManager.shared.isEnabled = soundEnabled
         HapticManager.shared.isEnabled = hapticsEnabled
         SpeechCaller.shared.isEnabled = callerEnabled
+        SpeechCaller.shared.volume = Float(callerVolume)
     }
 }

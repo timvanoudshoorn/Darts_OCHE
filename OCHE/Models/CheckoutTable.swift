@@ -102,6 +102,22 @@ enum CheckoutTable {
         return threeDart
     }
 
+    /// The routes to show a player who has `dartsLeft` darts in hand. Routes
+    /// that no longer fit in the turn are left out. With a favourite double
+    /// (1-20, or 25 for the bull; 0 = none) a route ending on it comes first,
+    /// as long as it needs no more darts than the usual one.
+    static func routes(for remaining: Int, dartsLeft: Int = 3, favourite: Int = 0) -> [Suggestion] {
+        let usual = suggestions(for: remaining)
+        guard let best = usual.first, best.dartCount <= dartsLeft else { return [] }
+        guard favourite > 0, best.dartCount > 1 else { return usual }
+        let finish = favourite == 25 ? "D Bull" : "D\(favourite)"
+        // Setting up with a double is never what a player would go for.
+        guard let mine = suggestions(for: remaining, limit: .max).first(where: { route in
+            route.labels.last == finish && route.labels.dropLast().allSatisfy { !$0.hasPrefix("D") }
+        }) else { return usual }
+        return Array(([mine] + usual.filter { $0 != mine }).prefix(usual.count))
+    }
+
     /// Convenience: whether `remaining` can be finished at all (used to drive the
     /// "checkout range" UI highlighting).
     static func isCheckoutPossible(_ remaining: Int) -> Bool {

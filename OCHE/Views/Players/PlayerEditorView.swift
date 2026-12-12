@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import PhotosUI
+import UniformTypeIdentifiers
 import UIKit
 
 /// Creates or edits one player: name, colour and photo.
@@ -18,6 +19,13 @@ struct PlayerEditorView: View {
     /// A freshly picked photo waiting to be framed.
     @State private var cropping: CropItem? = nil
     @State private var inputMode: InputMode
+    @State private var favouriteDouble: Int
+    @State private var walkOnFile: String?
+    @State private var walkOnName: String?
+    @State private var walkOnStart: Double
+    @State private var pickingMusic = false
+    @State private var musicFailed = false
+    @State private var preview = WalkOnPlayer()
     @State private var confirmDelete = false
 
     private struct CropItem: Identifiable {
@@ -32,6 +40,10 @@ struct PlayerEditorView: View {
         let fallback = profile.map { PlayerPalette.automatic(for: $0.name) } ?? PlayerPalette.colors[0]
         _colorHex = State(initialValue: chosen != 0 ? chosen : fallback)
         _photo = State(initialValue: profile?.photoData)
+        _favouriteDouble = State(initialValue: profile?.favouriteDouble ?? 0)
+        _walkOnFile = State(initialValue: profile?.walkOnFile)
+        _walkOnName = State(initialValue: profile?.walkOnName)
+        _walkOnStart = State(initialValue: profile?.walkOnStart ?? 0)
         _inputMode = State(initialValue: profile.flatMap { PlayerPreferences.inputMode(for: $0.name) } ?? .perDart)
     }
 
@@ -54,10 +66,10 @@ struct PlayerEditorView: View {
             AmbientBackground()
 
             ScrollView {
-                VStack(spacing: 20) {
+                VStack(spacing: 14) {
                     header
 
-                    AvatarCircle(name: cleanName.isEmpty ? "?" : cleanName, colorHex: colorHex, photo: photo, size: 116)
+                    AvatarCircle(name: cleanName.isEmpty ? "?" : cleanName, colorHex: colorHex, photo: photo, size: 92)
                         .accessibilityHidden(true)
 
                     photoButtons
@@ -84,6 +96,10 @@ struct PlayerEditorView: View {
                     }
 
                     scoringChoice
+
+                    doubleChoice
+
+                    walkOnChoice
 
                     colorGrid
 
@@ -117,6 +133,24 @@ struct PlayerEditorView: View {
                 onDone: { photo = $0; cropping = nil }
             )
         }
+        .fileImporter(isPresented: $pickingMusic, allowedContentTypes: [.audio, .mpeg4Movie]) { result in
+            guard case .success(let url) = result else { return }
+            do {
+                let file = try WalkOnStore.importFile(url)
+                discardNewMusic()
+                walkOnFile = file
+                walkOnName = url.deletingPathExtension().lastPathComponent
+                walkOnStart = 0
+            } catch {
+                musicFailed = true
+            }
+        }
+        .alert("That file cannot be played", isPresented: $musicFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Pick an MP3 or M4A file.")
+        }
+        .onDisappear { preview.stop() }
         .confirmationDialog("Delete this player?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete Player", role: .destructive, action: delete)
             Button("Cancel", role: .cancel) {}
@@ -127,7 +161,10 @@ struct PlayerEditorView: View {
 
     private var header: some View {
         HStack {
-            Button("Cancel") { dismiss() }
+            Button("Cancel") {
+                discardNewMusic()
+                dismiss()
+            }
                 .font(OcheFont.bodyBold(16))
                 .foregroundStyle(Theme.textSecondary)
                 .frame(minHeight: 44)
@@ -185,6 +222,82 @@ struct PlayerEditorView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Checkout suggestions try to end on this double.
+    private var doubleChoice: some View {
+        HStack {
+            Text("FAVOURITE DOUBLE")
+                .font(OcheFont.label(13))
+                .foregroundStyle(Theme.textTertiary)
+            Spacer()
+            Picker("Favourite double", selection: $favouriteDouble) {
+                Text("None").tag(0)
+                ForEach(Array(1...20), id: \.self) { Text("D\($0)").tag($0) }
+                Text("Bull").tag(25)
+            }
+            .pickerStyle(.menu)
+            .tint(Theme.accent)
+        }
+        .frame(minHeight: 44)
+    }
+
+    /// The song that plays when this player comes on.
+    private var walkOnChoice: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("WALK-ON MUSIC (OPTIONAL)")
+                .font(OcheFont.label(13))
+                .foregroundStyle(Theme.textTertiary)
+
+            HStack(spacing: 10) {
+                Button { pickingMusic = true } label: {
+                    Label(walkOnName ?? "Choose a song", systemImage: "music.note")
+                        .font(OcheFont.bodyBold(15))
+                        .lineLimit(1)
+                        .foregroundStyle(Theme.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                if let walkOnFile {
+                    Button { preview.play(walkOnFile, from: walkOnStart) } label: {
+                        Image(systemName: "play.fill")
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Play")
+                    Button { preview.stop() } label: {
+                        Image(systemName: "stop.fill")
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Stop")
+                    Button {
+                        preview.stop()
+                        discardNewMusic()
+                        self.walkOnFile = nil
+                        walkOnName = nil
+                    } label: {
+                        Image(systemName: "trash")
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Remove music")
+                }
+            }
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, Spacing.md)
+            .cardStyle(cornerRadius: Corner.lg)
+
+            if walkOnFile != nil {
+                Stepper(value: $walkOnStart, in: 0...600, step: 1) {
+                    Text("Starts at \(Int(walkOnStart) / 60):\(String(format: "%02d", Int(walkOnStart) % 60))")
+                        .font(OcheFont.body(14))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Removes a file picked in this sheet that is not going to be kept.
+    private func discardNewMusic() {
+        if walkOnFile != profile?.walkOnFile { WalkOnStore.delete(walkOnFile) }
+    }
+
     private var colorGrid: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("COLOUR")
@@ -223,10 +336,19 @@ struct PlayerEditorView: View {
             profile.name = cleanName
             profile.colorHex = colorHex
             profile.photoData = photo
+            profile.favouriteDouble = favouriteDouble
+            if profile.walkOnFile != walkOnFile { WalkOnStore.delete(profile.walkOnFile) }
+            profile.walkOnFile = walkOnFile
+            profile.walkOnName = walkOnName
+            profile.walkOnStart = walkOnStart
         } else {
             let new = PlayerProfile(name: cleanName)
             new.colorHex = colorHex
             new.photoData = photo
+            new.favouriteDouble = favouriteDouble
+            new.walkOnFile = walkOnFile
+            new.walkOnName = walkOnName
+            new.walkOnStart = walkOnStart
             modelContext.insert(new)
         }
         PlayerPreferences.setInputMode(inputMode, for: cleanName)
@@ -248,6 +370,8 @@ struct PlayerEditorView: View {
 
     private func delete() {
         guard let profile else { return }
+        discardNewMusic()
+        WalkOnStore.delete(profile.walkOnFile)
         modelContext.delete(profile)
         try? modelContext.save()
         dismiss()

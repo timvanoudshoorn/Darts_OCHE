@@ -40,12 +40,30 @@ struct CountUpGameView: View {
                     winnerIndex: engine.winnerIndex,
                     dartLog: engine.dartLog,
                     extraInfo: { i in "\(engine.scores[i]) pts" },
+                    onUndo: {
+                        engine.undo()
+                        showGameOver = false
+                    },
                     config: config
                 )
             } else {
                 gameBody
             }
         }
+        .tvScoreboard(tvScore)
+        .keepsMatch(engine.current, isOver: engine.isGameOver, mode: .countUp, config: config)
+    }
+
+    private var tvScore: TVScore {
+        TVScore(
+            title: "Count-Up · Round \(min(engine.currentRound + 1, engine.totalRounds)) of \(engine.totalRounds)",
+            rows: engine.players.indices.map { i in
+                TVScore.Row(name: engine.players[i].name, value: "\(engine.scores[i])", note: "")
+            },
+            active: engine.currentPlayerIndex,
+            darts: engine.currentTurnDarts,
+            winner: engine.winnerIndex
+        )
     }
 
     private var gameBody: some View {
@@ -90,8 +108,7 @@ struct CountUpGameView: View {
                 }
 
                 if currentInput == .visitTotal {
-                    GameBoard(hits: engine.currentTurnDarts)
-                    ManualVisitPad(accent: accent, isValid: { VisitDecomposer.isPossible(total: $0) }, onSubmit: submitVisit)
+                    ManualVisitPad(accent: accent, isValid: { VisitDecomposer.isPossible(total: $0) }, boardHits: engine.currentTurnDarts, onSubmit: submitVisit)
                 } else {
                     GameBoard(hits: engine.currentTurnDarts)
 

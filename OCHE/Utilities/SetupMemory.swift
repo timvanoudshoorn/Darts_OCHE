@@ -1,6 +1,6 @@
 import Foundation
 
-/// Remembers the last setup per game mode (players, options, bull throw), so
+/// Remembers the last setup per game mode (players, options, who starts), so
 /// "the same as last time" is one tap on START instead of retyping names.
 enum SetupMemory {
     struct Snapshot: Codable {
@@ -8,7 +8,12 @@ enum SetupMemory {
         var names: [String]
         /// Mode options. `players` is left empty: names live in `names`.
         var config: GameLaunchConfig
+        /// Only read for setups saved before `config.startMethod` existed.
         var throwForBull: Bool
+
+        var startMethod: StartMethod {
+            config.startMethod ?? (throwForBull ? .bullOff : .inOrder)
+        }
     }
 
     private static func key(_ mode: GameMode) -> String { "setup.last.\(mode.rawValue)" }
@@ -30,14 +35,14 @@ enum SetupMemory {
         return try? JSONDecoder().decode(Snapshot.self, from: data)
     }
 
-    static func save(_ mode: GameMode, names: [String], config: GameLaunchConfig, throwForBull: Bool) {
+    static func save(_ mode: GameMode, names: [String], config: GameLaunchConfig) {
         var options = config
         options.players = []
         options.playerInputModes = []
         let snapshot = Snapshot(
             names: names.map { PlayerName.isPlaceholder($0) ? "" : $0 },
             config: options,
-            throwForBull: throwForBull
+            throwForBull: config.startMethod == .bullOff
         )
         if let data = try? JSONEncoder().encode(snapshot) {
             UserDefaults.standard.set(data, forKey: key(mode))

@@ -12,11 +12,15 @@ struct GameTopBar: View {
     var onUndo: () -> Void
     var onSettings: () -> Void
     var onQuit: () -> Void
+    /// Whether the match can be saved and finished later.
+    var resumable: Bool = true
     /// Modes with typed totals pass these, so the foldout can offer the
     /// current player's scoring input. `nil` hides that section.
     var inputMode: Binding<InputMode>? = nil
     var inputPlayer: String = ""
     var inputLocked: Bool = false
+    /// 301/501 can show every visit so far. `nil` hides the entry.
+    var onScorecard: (() -> Void)? = nil
 
     @EnvironmentObject private var settings: SettingsStore
     @State private var confirmQuit = false
@@ -33,13 +37,20 @@ struct GameTopBar: View {
                     .foregroundStyle(Theme.textSecondary)
             }
             .accessibilityLabel("Quit match")
-            // Quitting discards the match, so ask first (alerts.md: destructive,
-            // irreversible actions get a warning and a Cancel).
+            // Never leave a match on a single tap.
             .confirmationDialog("Quit this match?", isPresented: $confirmQuit, titleVisibility: .visible) {
-                Button("Quit Match", role: .destructive, action: onQuit)
+                if resumable {
+                    Button("Save for Later", action: onQuit)
+                    Button("Delete Match", role: .destructive) {
+                        SavedMatch.discardActive()
+                        onQuit()
+                    }
+                } else {
+                    Button("Quit Match", role: .destructive, action: onQuit)
+                }
                 Button("Keep Playing", role: .cancel) {}
             } message: {
-                Text("Progress in this match will be lost.")
+                Text(resumable ? "A saved match can be finished from the home screen." : "Progress in this match will be lost.")
             }
 
             // Same width as the two buttons on the right, so the title sits
@@ -142,6 +153,18 @@ struct GameTopBar: View {
             }
 
             Divider().overlay(Theme.stroke)
+
+            if let onScorecard {
+                Button {
+                    withAnimation(Motion.settle) { showMenu = false }
+                    onScorecard()
+                } label: {
+                    Label("Scorecard", systemImage: "list.number")
+                        .font(OcheFont.bodyBold(15))
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .foregroundStyle(Theme.textPrimary)
+                }
+            }
 
             Button {
                 withAnimation(Motion.settle) { showMenu = false }

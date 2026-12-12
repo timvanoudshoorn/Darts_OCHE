@@ -21,10 +21,14 @@ struct RootView: View {
                 switch route {
                 case .modeSelect:
                     ModeSelectView()
+                case .tournament:
+                    TournamentView()
                 case .setup(let mode):
                     SetupView(mode: mode)
                 case .bullThrow(let mode, let config):
                     ThrowForBullView(mode: mode, config: config)
+                case .pickStarter(let mode, let config):
+                    PickStarterView(mode: mode, config: config)
                 case .play(let mode, let config):
                     GameRouterView(mode: mode, config: config)
                 }

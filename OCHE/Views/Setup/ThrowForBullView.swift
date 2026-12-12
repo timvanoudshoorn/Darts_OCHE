@@ -117,7 +117,7 @@ struct ThrowForBullView: View {
                     .scrollBounceBehavior(.basedOnSize)
 
                     Button {
-                        config.players = orderedIndices.map { players[$0] }
+                        config.reorder(orderedIndices)
                         router.path.removeLast()
                         router.path.append(Route.play(mode, config))
                     } label: {

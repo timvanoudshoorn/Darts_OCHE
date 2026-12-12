@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 /// Standard Darts (301/501), double-out.
 struct X01GameView: View {
@@ -11,6 +12,8 @@ struct X01GameView: View {
     @State private var popup: PopupEvent? = nil
     @State private var flashColor: Color? = nil
     @State private var showSettings = false
+    @State private var showScorecard = false
+    @Query private var profiles: [PlayerProfile]
     @State private var showGameOver = false
     @State private var showConfetti = false
     /// Typed-in visit waiting for a follow-up answer (visit-total mode).
@@ -43,15 +46,36 @@ struct X01GameView: View {
                     players: engine.players,
                     winnerIndex: engine.winnerIndex,
                     dartLog: engine.dartLog,
-                    extraInfo: { i in "\(engine.remaining(for: i)) left" },
+                    extraInfo: { i in
+                        engine.hasLegs ? matchScore(for: i) : "\(engine.remaining(for: i)) left"
+                    },
                     onPlayAgain: nil,
                     onHome: nil,
+                    onUndo: {
+                        showConfetti = false
+                        undo()
+                        showGameOver = false
+                    },
                     config: config
                 )
             } else {
                 gameBody
             }
         }
+        .tvScoreboard(tvScore)
+        .keepsMatch(engine.current, isOver: engine.isGameOver, mode: .standard, config: config)
+    }
+
+    private var tvScore: TVScore {
+        TVScore(
+            title: engine.hasLegs ? "\(engine.current.startingScore) · Leg \(engine.leg + 1)" : "\(engine.current.startingScore)",
+            rows: engine.players.indices.map { i in
+                TVScore.Row(name: engine.players[i].name, value: "\(engine.remaining(for: i))", note: statusText(for: i, short: true))
+            },
+            active: engine.currentPlayerIndex,
+            darts: engine.currentTurnDarts,
+            winner: engine.winnerIndex
+        )
     }
 
     private var gameBody: some View {
@@ -61,28 +85,41 @@ struct X01GameView: View {
             VStack(spacing: 12) {
                 GameTopBar(
                     title: "\(engine.current.startingScore)",
-                    subtitle: "Double out",
+                    subtitle: engine.hasLegs ? "Leg \(engine.leg + 1) · Double out" : "Double out",
                     accent: accent,
                     canUndo: engine.canUndo,
-                    onUndo: { engine.undo() },
+                    onUndo: undo,
                     onSettings: { showSettings = true },
                     onQuit: { dismiss() },
                     inputMode: inputBinding,
                     inputPlayer: engine.currentPlayer.name,
-                    inputLocked: !engine.currentTurnDarts.isEmpty
+                    inputLocked: !engine.currentTurnDarts.isEmpty || botLevel != nil,
+                    onScorecard: { showScorecard = true }
                 )
 
+                // Tapping the scores opens the scorecard.
                 scoreboard
+                    .contentShape(Rectangle())
+                    .onTapGesture { showScorecard = true }
+                    .accessibilityAction(named: "Scorecard") { showScorecard = true }
 
-                if !engine.checkoutSuggestions.isEmpty {
-                    CheckoutSuggestionList(suggestions: engine.checkoutSuggestions, color: Theme.scoreCheckout)
+                let routes = checkoutRoutes
+                if !routes.isEmpty {
+                    CheckoutSuggestionList(suggestions: routes, color: Theme.scoreCheckout)
                 }
 
-                if currentInput == .visitTotal {
+                if botLevel != nil {
                     GameBoard(hits: engine.currentTurnDarts)
+
+                    DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+
+                    botPanel
+                } else if currentInput == .visitTotal {
                     ManualVisitPad(
                         accent: accent,
+                        remaining: engine.remaining(for: engine.currentPlayerIndex),
                         isValid: { engine.visitKind(total: $0) != .invalid },
+                        boardHits: engine.currentTurnDarts,
                         onSubmit: submitVisit
                     )
                 } else {
@@ -100,10 +137,22 @@ struct X01GameView: View {
                 ConfettiBurst()
             }
         }
+        // One computer dart at a time; paused while a sheet is open.
+        .task(id: BotTick(darts: engine.dartLog.count, leg: engine.leg, paused: showSettings || showScorecard)) {
+            await throwBotDart()
+        }
         .popupOverlay($popup, settings: settings)
         .screenFlash($flashColor, settings: settings)
         .navigationBarBackButtonHidden(true)
         .sheet(isPresented: $showSettings) { SettingsSheet() }
+        .sheet(isPresented: $showScorecard) {
+            ScorecardSheet(
+                names: engine.players.map(\.name),
+                dartLog: engine.dartLog,
+                startingScore: engine.current.startingScore,
+                currentLeg: engine.leg
+            )
+        }
         .overlay {
             if let total = finishTotal {
                 VisitQuestionCard(
@@ -128,6 +177,16 @@ struct X01GameView: View {
         }
         .animation(Motion.settle, value: finishTotal)
         .animation(Motion.settle, value: doublesTotal)
+    }
+
+    /// Ways to finish with the darts still in hand, the player's favourite
+    /// double first.
+    private var checkoutRoutes: [CheckoutTable.Suggestion] {
+        CheckoutTable.routes(
+            for: engine.remaining(for: engine.currentPlayerIndex),
+            dartsLeft: 3 - engine.currentTurnDarts.count,
+            favourite: profiles.profile(named: engine.currentPlayer.name)?.favouriteDouble ?? 0
+        )
     }
 
     /// Everyone's score, all visible at once: two cards side by side, a
@@ -164,16 +223,39 @@ struct X01GameView: View {
     /// finished visit) and running 3-dart average, e.g. "Last 60 · Avg 45.2".
     /// `short` leaves only the average.
     private func statusText(for index: Int, short: Bool) -> String {
-        let darts = engine.dartLog.filter { $0.playerIndex == index }.count
-        guard darts > 0 else { return "No darts yet" }
-        let scored = engine.current.startingScore - engine.remaining(for: index)
-        let average = String(format: "Avg %.1f", Double(scored) / Double(darts) * 3)
-        if short { return average }
+        let won = engine.hasLegs ? matchScore(for: index, short: true) + " · " : ""
+        let stats = MatchStatistics.compute(from: engine.dartLog, playerIndex: index)
+        guard stats.dartsThrown > 0 else { return won + "No darts yet" }
+        let average = String(format: "Avg %.1f", stats.threeDartAverage)
+        if short { return won + average }
         if index == engine.currentPlayerIndex, turnTotal > 0 {
-            return "+\(turnTotal) · \(average)"
+            return won + "+\(turnTotal) · \(average)"
         }
-        guard let last = lastVisitText(for: index) else { return average }
-        return "\(last) · \(average)"
+        guard let last = lastVisitText(for: index) else { return won + average }
+        return won + "\(last) · \(average)"
+    }
+
+    /// Where a player stands in a match of several legs: "2 legs", or
+    /// "1 set, 2 legs" when sets are played ("S1 L2" on a narrow card).
+    private func matchScore(for index: Int, short: Bool = false) -> String {
+        let legs = engine.legsWon[index]
+        let sets = engine.setsWon[index]
+        guard engine.current.setsToWin > 1 else {
+            return legs == 1 ? "1 leg" : "\(legs) legs"
+        }
+        if short { return "S\(sets) L\(legs)" }
+        if engine.isGameOver { return sets == 1 ? "1 set" : "\(sets) sets" }
+        return "\(sets == 1 ? "1 set" : "\(sets) sets"), \(legs == 1 ? "1 leg" : "\(legs) legs")"
+    }
+
+    /// A leg went to someone, but the match is not over.
+    private func announceLeg(winner: String, visit: Int) {
+        popup = PopupEvent(title: "Leg!", subtitle: "\(winner) takes it", icon: "flag.checkered", kind: .checkout, color: Theme.scoreCheckout)
+        flashColor = Theme.scoreCheckout
+        HapticManager.shared.checkout()
+        SoundManager.shared.play(.checkout)
+        // The recorded "game shot" says "and the match", so only the score.
+        SpeechCaller.shared.callVisit(visit)
     }
 
     /// The player's most recent completed visit ("Last 60", "Bust").
@@ -181,9 +263,57 @@ struct X01GameView: View {
         let done = engine.current.turnsCompleted[index]
         guard let turn = engine.dartLog
             .groupedByTurn(playerIndex: index)
-            .last(where: { $0.turnIndex < done }) else { return nil }
+            .last(where: { $0.turnIndex < done }),
+              (turn.darts.first?.leg ?? 0) == engine.leg else { return nil }
         if turn.darts.contains(where: { $0.isBust }) { return "Bust" }
         return "Last \(turn.darts.reduce(0) { $0 + $1.dart.points })"
+    }
+
+    // MARK: Computer opponent
+
+    /// Set while it is the computer's turn.
+    private var botLevel: BotLevel? {
+        engine.isGameOver ? nil : engine.currentPlayer.botLevel
+    }
+
+    private struct BotTick: Equatable {
+        var darts: Int
+        var leg: Int
+        var paused: Bool
+    }
+
+    private var botPanel: some View {
+        HStack(spacing: 10) {
+            ProgressView()
+                .tint(Theme.accent)
+            Text("Computer is throwing")
+                .font(OcheFont.heading(20))
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .frame(maxWidth: .infinity, minHeight: 120)
+        .cardStyle(cornerRadius: Corner.xl)
+        .accessibilityElement(children: .combine)
+    }
+
+    @MainActor
+    private func throwBotDart() async {
+        guard botLevel != nil, !showSettings, !showScorecard else { return }
+        try? await Task.sleep(nanoseconds: 1_100_000_000)
+        guard !Task.isCancelled, !showSettings, !showScorecard, let level = botLevel else { return }
+        handleThrow(DartBot.dart(
+            remaining: engine.remaining(for: engine.currentPlayerIndex),
+            dartsLeft: 3 - engine.currentTurnDarts.count,
+            level: level
+        ))
+    }
+
+    /// Undo goes back to a person's turn: undoing only the computer's dart
+    /// would just make it throw again.
+    private func undo() {
+        engine.undo()
+        while engine.currentPlayer.botLevel != nil, engine.canUndo {
+            engine.undo()
+        }
     }
 
     // MARK: Visit-total entry
@@ -216,6 +346,8 @@ struct X01GameView: View {
             SpeechCaller.shared.callGameShot()
             withAnimation { showConfetti = true }
             showGameOverSoon()
+        case .legWon:
+            announceLeg(winner: playerName, visit: total)
         case .turnComplete, .normal:
             popup = .turnDone(next: engine.currentPlayer.name)
             HapticManager.shared.turnAdvance()
@@ -273,6 +405,9 @@ struct X01GameView: View {
             HapticManager.shared.turnAdvance()
             SoundManager.shared.play(.turnAdvance)
             SpeechCaller.shared.callVisit(visitTotal)
+
+        case .legWon:
+            announceLeg(winner: playerName, visit: visitTotal)
 
         case .normal:
             if dart.multiplier != .single || dart.isBull {
