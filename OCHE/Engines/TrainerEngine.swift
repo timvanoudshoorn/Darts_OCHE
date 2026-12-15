@@ -35,7 +35,7 @@ enum TrainerOutcome: Equatable {
 
 /// The same numbers for the same seed, so a daily challenge is the same for
 /// everyone on the day.
-struct SeededGenerator: RandomNumberGenerator {
+struct ShuffleGenerator: RandomNumberGenerator {
     private var state: UInt64
 
     init(seed: UInt64) { state = seed }
@@ -59,7 +59,7 @@ final class TrainerEngine: GameEngineBase<TrainerState> {
     static func finishes(count: Int, maxFinish: Int, seed: UInt64? = nil) -> [Int] {
         let lowest = maxFinish <= 40 ? 2 : (maxFinish <= 100 ? 41 : 61)
         let pool = (lowest...max(lowest, maxFinish)).filter { CheckoutTable.isCheckoutPossible($0) }
-        var generator = SeededGenerator(seed: seed ?? UInt64.random(in: 0...UInt64.max))
+        var generator = ShuffleGenerator(seed: seed ?? UInt64.random(in: 0...UInt64.max))
         var picked: [Int] = []
         while picked.count < count {
             picked += pool.shuffled(using: &generator).prefix(count - picked.count)

@@ -30,7 +30,7 @@ struct DailyChallenge: Hashable, Codable {
     }
 
     static func doubleTarget(seed: UInt64) -> Int {
-        var generator = SeededGenerator(seed: seed)
+        var generator = ShuffleGenerator(seed: seed)
         return Int.random(in: 1...20, using: &generator)
     }
 
