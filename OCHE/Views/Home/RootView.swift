@@ -31,6 +31,11 @@ struct RootView: View {
                     PickStarterView(mode: mode, config: config)
                 case .play(let mode, let config):
                     GameRouterView(mode: mode, config: config)
+                        .id(config)
+                case .daily:
+                    DailyView()
+                case .dailySetup(let challenge):
+                    SetupView(mode: challenge.mode, daily: challenge)
                 }
             }
         }

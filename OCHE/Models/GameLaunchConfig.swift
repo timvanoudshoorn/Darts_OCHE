@@ -46,6 +46,9 @@ struct GameLaunchConfig: Hashable, Codable {
     mutating func reorder(_ order: [Int]) {
         let modes = players.indices.map { inputMode(forPlayer: $0) }
         playerInputModes = order.map { modes[$0] }
+        if let starts = storedHandicaps {
+            storedHandicaps = order.map { starts.headStart($0) }
+        }
         players = order.map { players[$0] }
     }
 
@@ -68,7 +71,36 @@ struct GameLaunchConfig: Hashable, Codable {
         next.players = Array(players.dropFirst()) + [players[0]]
         let modes = players.indices.map { inputMode(forPlayer: $0) }
         next.playerInputModes = Array(modes.dropFirst()) + [modes[0]]
+        if storedHandicaps != nil {
+            let starts = players.indices.map { handicaps.headStart($0) }
+            next.storedHandicaps = Array(starts.dropFirst()) + [starts[0]]
+        }
         return next
+    }
+
+    /// Head start per player (by index): points, numbers or lives, depending
+    /// on the game. Negative points put a player behind.
+    var storedHandicaps: [Int]? = nil
+    var handicaps: [Int] {
+        get { storedHandicaps ?? [] }
+        set { storedHandicaps = newValue.contains { $0 != 0 } ? newValue : nil }
+    }
+
+    /// Counts rematches, so each one gets a fresh screen and engine.
+    var rematch: Int? = nil
+    /// Set for today's daily challenge (see `DailyChallenge`).
+    var dailyKey: String? = nil
+    /// Doubles practice: the double to start on (1-20, 25 for the bull).
+    var storedDoubleTarget: Int? = nil
+    var doubleTarget: Int {
+        get { storedDoubleTarget ?? 20 }
+        set { storedDoubleTarget = newValue }
+    }
+    /// Checkout trainer: the highest finish asked.
+    var storedMaxFinish: Int? = nil
+    var maxFinish: Int {
+        get { storedMaxFinish ?? 100 }
+        set { storedMaxFinish = newValue }
     }
 
     // Standard Darts

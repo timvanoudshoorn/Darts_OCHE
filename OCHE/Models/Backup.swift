@@ -12,6 +12,8 @@ struct Backup: Codable, Equatable {
         var colorHex: Int
         var photo: Data?
         var favouriteDouble: Int
+        /// Optional: backups from older builds do not have it.
+        var favouriteDoubles: [Int]? = nil
     }
 
     struct Match: Codable, Equatable {
@@ -22,6 +24,7 @@ struct Backup: Codable, Equatable {
         var winnerIndex: Int?
         var stats: [MatchStatistics]
         var darts: [DartLogEntry]
+        var dailyKey: String? = nil
     }
 
     var version = 1
@@ -42,10 +45,10 @@ struct Backup: Codable, Equatable {
         let records = try context.fetch(FetchDescriptor<MatchRecord>())
         return Backup(
             players: profiles.map {
-                Player(name: $0.name, createdAt: $0.createdAt, colorHex: $0.colorHex, photo: $0.photoData, favouriteDouble: $0.favouriteDouble)
+                Player(name: $0.name, createdAt: $0.createdAt, colorHex: $0.colorHex, photo: $0.photoData, favouriteDouble: $0.favouriteDouble, favouriteDoubles: $0.favouriteDoubles)
             },
             matches: records.map {
-                Match(id: $0.id, date: $0.date, mode: $0.modeRaw, playerNames: $0.playerNames, winnerIndex: $0.winnerIndex, stats: $0.stats, darts: $0.dartLog)
+                Match(id: $0.id, date: $0.date, mode: $0.modeRaw, playerNames: $0.playerNames, winnerIndex: $0.winnerIndex, stats: $0.stats, darts: $0.dartLog, dailyKey: $0.dailyKey)
             }
         )
     }
@@ -64,6 +67,7 @@ struct Backup: Codable, Equatable {
             new.colorHex = player.colorHex
             new.photoData = player.photo
             new.favouriteDouble = player.favouriteDouble
+            new.favouriteDoubles = player.favouriteDoubles ?? []
             context.insert(new)
             profiles.append(new)
             addedPlayers += 1
@@ -80,6 +84,7 @@ struct Backup: Codable, Equatable {
                 dartLog: match.darts
             )
             record.id = match.id
+            record.dailyKey = match.dailyKey
             record.date = match.date
             context.insert(record)
             records.append(record)

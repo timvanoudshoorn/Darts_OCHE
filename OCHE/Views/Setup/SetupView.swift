@@ -4,6 +4,8 @@ import SwiftData
 /// Quick setup: player names + mode-specific options, then straight into play.
 struct SetupView: View {
     let mode: GameMode
+    /// Set for today's challenge: the options are fixed.
+    let daily: DailyChallenge?
 
     @EnvironmentObject private var router: AppRouter
     @State private var playerNames: [String]
@@ -17,6 +19,7 @@ struct SetupView: View {
     /// player is now.
     @State private var drag: (from: Int, at: Int)? = nil
     @State private var rowHeight: CGFloat = 68
+    @State private var editingHandicaps = false
     /// The name field being typed in.
     @FocusState private var focusedName: Int?
 
@@ -24,8 +27,9 @@ struct SetupView: View {
     @Query(sort: \PlayerProfile.totalMatchesPlayed, order: .reverse)
     private var profiles: [PlayerProfile]
 
-    init(mode: GameMode) {
+    init(mode: GameMode, daily: DailyChallenge? = nil) {
         self.mode = mode
+        self.daily = daily
         // Options come from the last game of this mode; the players from the
         // last game of any mode, because the same people are still standing
         // there. With neither, empty fields with "Player N" as placeholder.
@@ -35,7 +39,13 @@ struct SetupView: View {
         while names.count < range.lowerBound { names.append("") }
         if names.count > range.upperBound { names = Array(names.prefix(range.upperBound)) }
         _playerNames = State(initialValue: names)
-        _config = State(initialValue: last?.config ?? GameLaunchConfig())
+        var options = last?.config ?? GameLaunchConfig()
+        // Head starts and the daily's fixed options are not carried over.
+        options.handicaps = []
+        options.dailyKey = nil
+        options.rematch = nil
+        if let daily { daily.apply(to: &options) }
+        _config = State(initialValue: options)
         _startMethod = State(initialValue: last?.startMethod ?? .bullOff)
     }
 
@@ -49,7 +59,16 @@ struct SetupView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     playersSection
-                    optionsSection
+                    if let daily {
+                        Text(daily.rules)
+                            .font(OcheFont.body(15))
+                            .foregroundStyle(Theme.textSecondary)
+                    } else {
+                        optionsSection
+                        if supportsHandicap, seatCount > 1 {
+                            handicapRow
+                        }
+                    }
 
                     if !startOptions.isEmpty {
                         whoStartsSection
@@ -63,7 +82,8 @@ struct SetupView: View {
         }
         // Pinned, so starting never needs scrolling.
         .safeAreaInset(edge: .bottom) { startButton }
-        .navigationTitle(mode.title)
+        .sheet(isPresented: $editingHandicaps) { handicapSheet }
+        .navigationTitle(daily == nil ? mode.title : "Daily Challenge")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
     }
@@ -93,7 +113,11 @@ struct SetupView: View {
         }
         // The wish is remembered; `startMatch` adjusts it if it cannot work.
         config.startMethod = startMethod
-        SetupMemory.save(mode, names: playerNames.map(PlayerName.clean), config: config)
+        if !supportsHandicap { config.handicaps = [] }
+        // Today's fixed options are not what the player chose for next time.
+        if daily == nil {
+            SetupMemory.save(mode, names: playerNames.map(PlayerName.clean), config: config)
+        }
         router.startMatch(mode: mode, config: config)
     }
 
@@ -142,6 +166,9 @@ struct SetupView: View {
                     if canRemovePlayer {
                         Button {
                             // Keep each remaining player's choice with them.
+                            var starts = playerNames.indices.map { config.handicaps.headStart($0) }
+                            starts.remove(at: i)
+                            config.handicaps = starts
                             var shifted: [Int: InputMode] = [:]
                             for (k, v) in chosenModes where k != i { shifted[k > i ? k - 1 : k] = v }
                             chosenModes = shifted
@@ -179,7 +206,7 @@ struct SetupView: View {
                     }
                     .buttonStyle(SquashButtonStyle())
                 }
-                if mode == .standard {
+                if mode == .standard, daily == nil {
                     computerMenu
                 }
             }
@@ -199,6 +226,7 @@ struct SetupView: View {
     private func reorder(_ order: [Int]) {
         var modes: [Int: InputMode] = [:]
         for (new, old) in order.enumerated() { modes[new] = chosenModes[old] }
+        config.handicaps = order.map { config.handicaps.headStart($0) }
         withAnimation(Motion.settle) {
             playerNames = order.map { playerNames[$0] }
             chosenModes = modes
@@ -408,10 +436,8 @@ struct SetupView: View {
         case .standard:
             VStack(alignment: .leading, spacing: 12) {
                 sectionHeader("Starting Score")
-                HStack(spacing: 12) {
-                    scoreChoice(301)
-                    scoreChoice(501)
-                    scoreChoice(701)
+                HStack(spacing: 8) {
+                    ForEach([170, 201, 301, 501, 701], id: \.self) { scoreChoice($0) }
                 }
                 if playerNames.count > 1 || config.botLevel != nil {
                     HStack(spacing: 12) {
@@ -441,7 +467,39 @@ struct SetupView: View {
                 toggleRow("Cut-Throat", isOn: $config.cutThroat, subtitle: "Points go to opponents who haven't closed the number — lowest score wins")
             }
 
-        case .halveIt, .practice170:
+        case .checkoutTrainer:
+            VStack(alignment: .leading, spacing: 12) {
+                sectionHeader("Finishes Up To")
+                HStack(spacing: 8) {
+                    ForEach([40, 100, 170], id: \.self) { level in
+                        choice("\(level)", isSelected: config.maxFinish == level) { config.maxFinish = level }
+                    }
+                }
+                stepperRow("Finishes Each", value: $config.totalRounds, range: 1...20)
+            }
+
+        case .doubles:
+            VStack(alignment: .leading, spacing: 8) {
+                sectionHeader("Start On")
+                Menu {
+                    Picker("Double", selection: $config.doubleTarget) {
+                        ForEach(Array(1...20) + [25], id: \.self) { n in
+                            Text(DoublesEngine.label(n)).tag(n)
+                        }
+                    }
+                } label: {
+                    Text(DoublesEngine.label(config.doubleTarget))
+                        .font(OcheFont.heading(28))
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .cardStyle(cornerRadius: Corner.md)
+                        .foregroundStyle(Theme.accent)
+                }
+                Text("You can change it during the game.")
+                    .font(OcheFont.body(13))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+
+        case .halveIt, .practice170, .barney:
             EmptyView()
         }
     }
@@ -482,12 +540,13 @@ struct SetupView: View {
     }
 
     private func scoreChoice(_ score: Int) -> some View {
-        let isSelected = config.startingScore == score
-        return Button {
-            config.startingScore = score
-        } label: {
-            Text("\(score)")
-                .font(OcheFont.heading(28))
+        choice("\(score)", isSelected: config.startingScore == score) { config.startingScore = score }
+    }
+
+    private func choice(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(OcheFont.heading(22))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity)
@@ -503,6 +562,111 @@ struct SetupView: View {
                 .foregroundStyle(isSelected ? Theme.accent : Theme.textSecondary)
         }
         .buttonStyle(SquashButtonStyle())
+    }
+
+    // MARK: Handicap
+
+    private var supportsHandicap: Bool {
+        ![GameMode.practice170, .doubles, .checkoutTrainer].contains(mode)
+    }
+
+    /// Everyone at the oche, the computer included.
+    private var seatCount: Int { playerNames.count + (config.botLevel == nil ? 0 : 1) }
+
+    /// What a head start is counted in, and what can be chosen.
+    private var handicapChoices: [Int] {
+        switch mode {
+        case .aroundTheClock: return [0, 1, 2, 3, 4, 5, 8, 10]
+        case .killer: return Array(0..<max(1, config.startingLives))
+        case .barney: return [-6, -4, -3, -2, -1, 0, 1, 2, 3, 4, 6]
+        default: return [-200, -100, -60, -40, -20, 0, 20, 40, 60, 100, 200]
+        }
+    }
+
+    private var handicapUnit: String {
+        switch mode {
+        case .aroundTheClock: return "numbers"
+        case .killer: return "lives"
+        default: return "points"
+        }
+    }
+
+    private func handicapText(_ value: Int) -> String {
+        if value == 0 { return "Level" }
+        return value > 0 ? "\(value) \(handicapUnit) ahead" : "\(-value) \(handicapUnit) behind"
+    }
+
+    private var handicapRow: some View {
+        let count = (0..<seatCount).filter { config.handicaps.headStart($0) != 0 }.count
+        return Button { editingHandicaps = true } label: {
+            HStack {
+                Text("Handicap")
+                    .font(OcheFont.bodyBold(15))
+                    .foregroundStyle(Theme.textPrimary)
+                Spacer()
+                Text(count == 0 ? "Off" : (count == 1 ? "1 player" : "\(count) players"))
+                    .font(OcheFont.bodyBold(15))
+                    .foregroundStyle(count == 0 ? Theme.textSecondary : Theme.accent)
+                Image(systemName: "chevron.right")
+                    .symbolFont(12, weight: .bold)
+                    .foregroundStyle(Theme.textTertiary)
+            }
+            .padding(Spacing.md)
+            .frame(minHeight: 48)
+            .cardStyle(cornerRadius: Corner.md)
+        }
+        .buttonStyle(SquashButtonStyle())
+    }
+
+    private var handicapSheet: some View {
+        ZStack {
+            AmbientBackground()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("HANDICAP")
+                        .font(OcheFont.heading(24))
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Give a player a head start, or put them behind.")
+                        .font(OcheFont.body(14))
+                        .foregroundStyle(Theme.textSecondary)
+                    ForEach(0..<seatCount, id: \.self) { i in
+                        let name = i < playerNames.count
+                            ? (PlayerName.clean(playerNames[i]).isEmpty ? "Player \(i + 1)" : playerNames[i])
+                            : DartBot.name
+                        HStack {
+                            Text(name)
+                                .font(OcheFont.bodyBold(16))
+                                .foregroundStyle(Theme.textPrimary)
+                                .lineLimit(1)
+                            Spacer()
+                            Picker("Handicap for \(name)", selection: handicapBinding(i)) {
+                                ForEach(handicapChoices, id: \.self) { value in
+                                    Text(handicapText(value)).tag(value)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                            .tint(Theme.accent)
+                        }
+                        .padding(Spacing.md)
+                        .cardStyle(cornerRadius: Corner.md)
+                    }
+                }
+                .padding(Spacing.xl)
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func handicapBinding(_ index: Int) -> Binding<Int> {
+        Binding(
+            get: { config.handicaps.headStart(index) },
+            set: { value in
+                var starts = (0..<seatCount).map { config.handicaps.headStart($0) }
+                if index < starts.count { starts[index] = value }
+                config.handicaps = starts
+            }
+        )
     }
 
     /// "Legs: first to 3". The value is how many are needed to win.

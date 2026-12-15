@@ -36,6 +36,13 @@ final class PlayerProfile {
     var walkOnStart: Double = 0
     /// Double this player likes to finish on: 1-20, 25 for the bull, 0 for none.
     var favouriteDouble: Int = 0
+    var favouriteDoubles: [Int] = []
+
+    /// The favourite doubles, including the single one older builds saved.
+    var favourites: [Int] {
+        if !favouriteDoubles.isEmpty { return favouriteDoubles }
+        return favouriteDouble > 0 ? [favouriteDouble] : []
+    }
 
     init(name: String) {
         self.id = UUID()
@@ -128,6 +135,12 @@ final class PlayerProfile {
         totalDartsThrown > 0 ? Double(totalPointsScored) / Double(totalDartsThrown) * 3 : 0
     }
 
+    /// Gets the checkout routes strong players take: a high average over all
+    /// recorded matches, not one good night.
+    var throwsStrongRoutes: Bool {
+        totalDartsThrown >= 150 && lifetimeThreeDartAverage >= 65
+    }
+
     /// Lifetime checkout percentage across all recorded matches.
     var lifetimeCheckoutPercentage: Double {
         totalCheckoutAttempts > 0 ? Double(totalCheckoutHits) / Double(totalCheckoutAttempts) * 100 : 0
@@ -152,6 +165,8 @@ final class MatchRecord {
     /// turn-by-turn breakdown later. Added after `statsData` existed, so
     /// defaults to empty for any match saved before this field existed.
     private var dartLogData: Data = Data()
+    /// The day of the daily challenge this match was, if it was one.
+    var dailyKey: String? = nil
 
     var mode: GameMode { GameMode(rawValue: modeRaw) ?? .standard }
 

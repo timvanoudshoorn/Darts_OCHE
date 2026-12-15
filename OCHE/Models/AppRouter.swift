@@ -9,6 +9,8 @@ enum Route: Hashable, Codable {
     case bullThrow(GameMode, GameLaunchConfig)
     case pickStarter(GameMode, GameLaunchConfig)
     case play(GameMode, GameLaunchConfig)
+    case daily
+    case dailySetup(DailyChallenge)
 }
 
 /// Owns the navigation path so any screen (in particular `GameOverView`) can
@@ -47,6 +49,11 @@ final class AppRouter: ObservableObject {
     /// same configuration — used by "Play Again" to get a brand-new engine
     /// instance (and thus a clean `@StateObject`/state history).
     func restart(mode: GameMode, config: GameLaunchConfig) {
+        // A new number makes it a different screen: replacing the route with
+        // an equal one would keep the finished game on screen.
+        var config = config
+        config.rematch = (config.rematch ?? 0) + 1
+        config.resumeID = nil
         if !path.isEmpty { path.removeLast() }
         path.append(Route.play(mode, config))
     }

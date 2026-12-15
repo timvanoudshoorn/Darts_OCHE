@@ -9,6 +9,28 @@ enum GameMode: String, CaseIterable, Identifiable, Codable {
     case killer
     case halveIt
     case practice170
+    case barney
+    case doubles
+    case checkoutTrainer
+
+    /// The groups of the game chooser, in the order shown.
+    enum Category: String, CaseIterable {
+        case classic = "Classic"
+        case party = "Party"
+        case practice = "Practice"
+
+        var modes: [GameMode] {
+            switch self {
+            case .classic: return [.standard, .cricket]
+            case .party: return [.barney, .killer, .halveIt, .countUp, .aroundTheClock]
+            case .practice: return [.checkoutTrainer, .doubles, .practice170]
+            }
+        }
+    }
+
+    /// Modes where a game is a session to beat yourself in: no draw when there
+    /// is no single winner.
+    var isPractice: Bool { [.practice170, .doubles, .checkoutTrainer].contains(self) }
 
     var id: String { rawValue }
 
@@ -21,18 +43,24 @@ enum GameMode: String, CaseIterable, Identifiable, Codable {
         case .killer: return "Killer"
         case .halveIt: return "Halve-It"
         case .practice170: return "170 Practice"
+        case .barney: return "Barney Challenge"
+        case .doubles: return "Doubles Practice"
+        case .checkoutTrainer: return "Checkout Trainer"
         }
     }
 
     var subtitle: String {
         switch self {
         case .aroundTheClock: return "Race from 1 to 20 (+ Bull)"
-        case .standard: return "301 / 501 · Double-out"
+        case .standard: return "170 to 701 · Double-out"
         case .cricket: return "15-20 + Bull, close & score"
         case .countUp: return "Highest score over N rounds"
         case .killer: return "Last player standing"
         case .halveIt: return "Hit the target or lose half"
         case .practice170: return "WDA team checkout drill"
+        case .barney: return "20 down to 15, then the bull"
+        case .doubles: return "Find your weakest double"
+        case .checkoutTrainer: return "Random finishes to take out"
         }
     }
 
@@ -45,6 +73,9 @@ enum GameMode: String, CaseIterable, Identifiable, Codable {
         case .killer: return Theme.modeKiller
         case .halveIt: return Theme.modeHalveIt
         case .practice170: return Theme.modePractice170
+        case .barney: return Theme.modeHalveIt
+        case .doubles: return Theme.modeAroundClock
+        case .checkoutTrainer: return Theme.modeCountUp
         }
     }
 
@@ -57,6 +88,9 @@ enum GameMode: String, CaseIterable, Identifiable, Codable {
         case .killer: return "scope"                     // hunt your rivals' numbers
         case .halveIt: return "divide.circle.fill"       // miss and your score is halved
         case .practice170: return "figure.archery"       // checkout practice
+        case .barney: return "crown.fill"
+        case .doubles: return "circle.circle"
+        case .checkoutTrainer: return "checkmark.seal.fill"
         }
     }
 
@@ -65,6 +99,7 @@ enum GameMode: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .killer: return 2...8
         case .practice170: return 1...8
+        case .barney: return 2...8
         default: return 1...8
         }
     }

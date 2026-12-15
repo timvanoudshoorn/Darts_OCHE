@@ -51,16 +51,20 @@ enum DartBot {
 
     /// What to aim at with this score left.
     static func target(remaining: Int, dartsLeft: Int) -> Dart {
-        if remaining == 50 { return Dart(value: 25, multiplier: .double) }
+        if remaining == 50, dartsLeft == 1 { return Dart(value: 25, multiplier: .double) }
         if remaining <= 40 {
             if remaining % 2 == 0 { return Dart(value: remaining / 2, multiplier: .double) }
             // Odd: take off a single that leaves a comfortable double.
             let leave = [32, 16, 8, 4, 2].first { $0 < remaining } ?? 2
             return Dart(value: max(1, remaining - leave))
         }
-        if let route = CheckoutTable.suggestion(for: remaining), route.dartCount <= dartsLeft,
+        if let route = CheckoutTable.routes(for: remaining, dartsLeft: dartsLeft).first,
            let first = route.labels.first.flatMap(dart(label:)) {
             return first
+        }
+        if let setup = CheckoutTable.setup(for: remaining, dartsLeft: dartsLeft),
+           let aim = dart(label: setup.label) {
+            return aim
         }
         if remaining <= 60 { return Dart(value: remaining - 40) }
         return Dart(value: 20, multiplier: .triple)

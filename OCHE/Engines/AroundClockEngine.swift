@@ -25,7 +25,7 @@ struct AroundClockState: Codable, Equatable {
 
     var isGameOver: Bool { winnerIndex != nil }
 
-    init(players: [GamePlayer], finishOnBull: Bool, multipliersCount: Bool, reverse: Bool) {
+    init(players: [GamePlayer], finishOnBull: Bool, multipliersCount: Bool, reverse: Bool, handicaps: [Int] = []) {
         self.players = players
         self.multipliersCount = multipliersCount
 
@@ -35,7 +35,9 @@ struct AroundClockState: Codable, Equatable {
         if finishOnBull { seq.append(25) }
         self.sequence = seq
 
-        self.progress = players.map { _ in 0 }
+        // A head start skips numbers, but never the last target.
+        let last = seq.count - 1
+        self.progress = players.indices.map { min(max(0, handicaps.headStart($0)), last) }
         self.turnsCompleted = players.map { _ in 0 }
     }
 
@@ -49,10 +51,10 @@ struct AroundClockState: Codable, Equatable {
 
 final class AroundClockEngine: GameEngineBase<AroundClockState> {
 
-    init(players: [GamePlayer], finishOnBull: Bool, multipliersCount: Bool, reverse: Bool) {
+    init(players: [GamePlayer], finishOnBull: Bool, multipliersCount: Bool, reverse: Bool, handicaps: [Int] = []) {
         super.init(initialState: AroundClockState(
             players: players, finishOnBull: finishOnBull,
-            multipliersCount: multipliersCount, reverse: reverse
+            multipliersCount: multipliersCount, reverse: reverse, handicaps: handicaps
         ))
     }
 

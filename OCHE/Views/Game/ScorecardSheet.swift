@@ -5,7 +5,8 @@ import SwiftUI
 struct ScorecardSheet: View {
     let names: [String]
     let dartLog: [DartLogEntry]
-    let startingScore: Int
+    /// Per player: they differ with a handicap.
+    let startingScores: [Int]
     /// The leg being played, counting from 0.
     let currentLeg: Int
 
@@ -15,7 +16,7 @@ struct ScorecardSheet: View {
     private var leg: Int { min(chosenLeg ?? currentLeg, currentLeg) }
 
     private var columns: [[Scorecard.Visit]] {
-        names.indices.map { Scorecard.visits(in: dartLog, player: $0, leg: leg, startingScore: startingScore) }
+        names.indices.map { Scorecard.visits(in: dartLog, player: $0, leg: leg, startingScore: startingScores[$0]) }
     }
 
     var body: some View {

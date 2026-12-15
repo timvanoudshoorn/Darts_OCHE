@@ -11,6 +11,7 @@ struct HalveItGameView: View {
     @State private var flashColor: Color? = nil
     @State private var showSettings = false
     @State private var showGameOver = false
+    @State private var oneEighties = 0
 
     private let accent = Theme.accent
 
@@ -138,6 +139,7 @@ struct HalveItGameView: View {
             .padding(.bottom, 8)
         }
         .popupOverlay($popup, settings: settings)
+        .oneEighty(oneEighties)
         .screenFlash($flashColor, settings: settings)
         .navigationBarBackButtonHidden(true)
         .sheet(isPresented: $showSettings) { SettingsSheet() }
@@ -257,14 +259,28 @@ struct HalveItGameView: View {
     private func handleThrow(_ dart: Dart) {
         let scores = cellState(dart) == .target
         let target = engine.currentTarget.label
-        apply(engine.throwDart(dart), dart: dart, scores: scores, target: target)
+        let lastDart = engine.currentTurnDarts.count == 2
+        // What the turn earns: only the darts on this round's target.
+        let earned = (engine.currentTurnDarts + [dart])
+            .filter { cellState($0) == .target }
+            .totalPoints
+        let outcome = engine.throwDart(dart)
+        if lastDart { call(earned) }
+        apply(outcome, dart: dart, scores: scores, target: target)
     }
 
     /// Visit-total entry: how much did the three darts score on this round's
     /// target? Zero means nothing hit, so the total halves.
     private func submitVisit(_ total: Int) {
         let target = engine.currentTarget.label
-        apply(engine.throwVisit(total: total), dart: nil, scores: false, target: target)
+        let outcome = engine.throwVisit(total: total)
+        call(total)
+        apply(outcome, dart: nil, scores: false, target: target)
+    }
+
+    private func call(_ points: Int) {
+        SpeechCaller.shared.callVisit(points)
+        if points == 180 { oneEighties += 1 }
     }
 
     /// `target` is the label of the round the darts were thrown at, read

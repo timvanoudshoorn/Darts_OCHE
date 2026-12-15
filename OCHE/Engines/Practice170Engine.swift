@@ -6,9 +6,8 @@ import Foundation
 /// - A **bust** (overshoot, leaves exactly 1, or hits 0 without a double)
 ///   reverts the shared score to what it was at the start of *this player's*
 ///   turn, and passes it on unchanged.
-/// - A successful **checkout** finishes the round for that player (their
-///   `roundsFinished` count goes up) and immediately resets the shared score
-///   to 170 — any leftover darts in that same turn are thrown at the fresh 170.
+/// - A successful **checkout** ends the game. The number of darts the players
+///   needed together is what counts.
 /// - Otherwise the reduced score simply passes to the next player.
 struct Practice170State: Codable, Equatable {
     var players: [GamePlayer]
@@ -50,18 +49,14 @@ final class Practice170Engine: GameEngineBase<Practice170State> {
     var players: [GamePlayer] { current.players }
     var sharedScore: Int { current.sharedScore }
     var currentPlayerIndex: Int { current.currentPlayerIndex }
+    /// Whoever hit the finishing double, once the game is won.
+    var finisherIndex: Int? { current.dartLog.last?.isCheckoutHit == true ? current.dartLog.last?.playerIndex : nil }
     var currentPlayer: GamePlayer { current.players[current.currentPlayerIndex] }
     var currentTurnDarts: [Dart] { current.currentTurnDarts }
     var isSessionOver: Bool { current.isSessionOver }
     var dartLog: [DartLogEntry] { current.dartLog }
 
     func roundsFinished(for player: Int) -> Int { current.roundsFinished[player] }
-
-    /// Checkout suggestions for the current shared score — a few alternative
-    /// same-dart-count routes when more than one exists.
-    var checkoutSuggestions: [CheckoutTable.Suggestion] {
-        CheckoutTable.suggestions(for: current.sharedScore)
-    }
 
     @discardableResult
     func throwDart(_ dart: Dart) -> Practice170Outcome {
@@ -91,14 +86,15 @@ final class Practice170Engine: GameEngineBase<Practice170State> {
             } else if newRemaining == 0 {
                 outcome = .checkout
                 state.roundsFinished[p] += 1
-                state.sharedScore = 170
-                state.scoreAtTurnStart = 170
+                state.sharedScore = 0
+                state.isSessionOver = true
             } else {
                 state.sharedScore = newRemaining
             }
 
-            // A bust ends the turn at once, like in a real match.
-            if isBust || state.currentTurnDarts.count >= 3 {
+            // A bust ends the turn at once, like in a real match. After a
+            // finish nothing moves any more.
+            if !state.isSessionOver, isBust || state.currentTurnDarts.count >= 3 {
                 if outcome == .normal { outcome = .turnComplete }
                 state.turnsCompleted[p] += 1
                 state.currentTurnDarts = []
@@ -110,8 +106,7 @@ final class Practice170Engine: GameEngineBase<Practice170State> {
         return outcome
     }
 
-    /// Plays a typed-in visit total. A finish needs `dartsUsed`; the darts left
-    /// in the turn after a finish are recorded as misses.
+    /// Plays a typed-in visit total. A finish needs `dartsUsed`.
     @discardableResult
     func throwVisit(total: Int, dartsUsed: Int = 3) -> Practice170Outcome {
         let before = current.sharedScore
@@ -119,7 +114,7 @@ final class Practice170Engine: GameEngineBase<Practice170State> {
         var darts: [Dart]?
         if total == before, let finish = VisitDecomposer.darts(total: total, count: dartsUsed, lastMustBeDouble: true)
             ?? VisitDecomposer.darts(total: total, count: 3, lastMustBeDouble: true) {
-            darts = finish.count < 3 ? finish + Array(repeating: Dart.miss, count: 3 - finish.count) : finish
+            darts = finish
         } else if total >= before || before - total == 1 {
             darts = VisitDecomposer.darts(total: total, count: 3, accept: { seq in
                 var left = before

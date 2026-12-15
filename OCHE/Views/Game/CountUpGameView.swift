@@ -12,6 +12,7 @@ struct CountUpGameView: View {
     @State private var flashColor: Color? = nil
     @State private var showSettings = false
     @State private var showGameOver = false
+    @State private var oneEighties = 0
 
     private let accent = Theme.accent
 
@@ -121,6 +122,7 @@ struct CountUpGameView: View {
             .padding(.bottom, 8)
         }
         .popupOverlay($popup, settings: settings)
+        .oneEighty(oneEighties)
         .screenFlash($flashColor, settings: settings)
         .navigationBarBackButtonHidden(true)
         .sheet(isPresented: $showSettings) { SettingsSheet() }
@@ -129,6 +131,8 @@ struct CountUpGameView: View {
     private func submitVisit(_ total: Int) {
         let previousPlayerIndex = engine.currentPlayerIndex
         let gameEnded = engine.throwVisit(total: total)
+        SpeechCaller.shared.callVisit(total)
+        if total == 180 { oneEighties += 1 }
         if gameEnded {
             popup = engine.winnerIndex.map { PopupEvent.gameOver(winner: engine.players[$0].name) } ?? PopupEvent.draw()
             flashColor = Theme.scoreCheckout
@@ -139,7 +143,6 @@ struct CountUpGameView: View {
             }
             return
         }
-        SpeechCaller.shared.callVisit(total)
         if engine.currentPlayerIndex != previousPlayerIndex {
             popup = .turnDone(next: engine.currentPlayer.name)
             HapticManager.shared.turnAdvance()
@@ -149,7 +152,13 @@ struct CountUpGameView: View {
 
     private func handleThrow(_ dart: Dart) {
         let previousPlayerIndex = engine.currentPlayerIndex
+        let lastDart = engine.currentTurnDarts.count == 2
+        let visit = engine.currentTurnDarts.totalPoints + dart.points
         let gameEnded = engine.throwDart(dart)
+        if lastDart {
+            SpeechCaller.shared.callVisit(visit)
+            if visit == 180 { oneEighties += 1 }
+        }
 
         if gameEnded {
             popup = engine.winnerIndex.map { PopupEvent.gameOver(winner: engine.players[$0].name) } ?? PopupEvent.draw()

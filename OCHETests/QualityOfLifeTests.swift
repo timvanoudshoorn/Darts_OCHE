@@ -19,12 +19,12 @@ final class QualityOfLifeTests: XCTestCase {
     }
 
     func testFavouriteDoubleComesFirst() {
-        XCTAssertEqual(CheckoutTable.routes(for: 80, favourite: 16).first?.labels, ["T16", "D16"])
+        XCTAssertEqual(CheckoutTable.routes(for: 80, favourites: [16]).first?.labels, ["T16", "D16"])
         XCTAssertEqual(CheckoutTable.routes(for: 80).first, CheckoutTable.suggestion(for: 80))
     }
 
     func testFavouriteDoubleNeverCostsAnExtraDart() {
-        XCTAssertEqual(CheckoutTable.routes(for: 40, favourite: 16).first?.labels, ["D20"])
+        XCTAssertEqual(CheckoutTable.routes(for: 40, favourites: [16]).first?.labels, ["D20"])
     }
 
     // MARK: Scorecard

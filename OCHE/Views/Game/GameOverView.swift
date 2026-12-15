@@ -13,6 +13,9 @@ struct GameOverView: View {
     /// Optional extra line per player (e.g. "0 remaining", "Lives: 3").
     var extraInfo: (Int) -> String? = { _ in nil }
     var winnerNote: String? = nil
+    /// For modes where the darts statistics say nothing: the numbers to show
+    /// for a player instead.
+    var statTiles: ((Int) -> [(String, String)])? = nil
 
     /// If `nil`, the default behavior (via `AppRouter`) is used: "Play Again"
     /// pushes a fresh match with `config`, "Home" pops to root.
@@ -54,7 +57,7 @@ struct GameOverView: View {
     /// A finished multi-player match without a single winner (a shared top
     /// score in Count-Up or Halve-It). The 170 drill never has a winner.
     private var isDraw: Bool {
-        winnerIndex == nil && mode != .practice170 && players.count > 1
+        winnerIndex == nil && !mode.isPractice && players.count > 1
     }
 
     var body: some View {
@@ -65,7 +68,7 @@ struct GameOverView: View {
             // actions at the bottom. Scrolls only when large text needs it.
             FitOrScroll { page }
 
-            if winnerIndex != nil {
+            if winnerIndex != nil || drillDarts != nil {
                 ConfettiBurst()
                     .allowsHitTesting(false)
             }
@@ -171,7 +174,7 @@ struct GameOverView: View {
                         (onPlayAgain ?? defaultPlayAgain)()
                     }
                 } label: {
-                    Text(config.tournamentMatch != nil ? "TO THE BRACKET" : "PLAY AGAIN")
+                    Text(config.tournamentMatch != nil ? "TO THE BRACKET" : "REMATCH")
                         .font(OcheFont.heading(20))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -190,11 +193,21 @@ struct GameOverView: View {
     /// The winner's face and name, big and centred.
     private var header: some View {
         VStack(spacing: 0) {
-            Text(winnerIndex != nil ? "WINNER" : (isDraw ? "RESULT" : "SESSION COMPLETE"))
+            Text(drillDarts != nil ? "170 CHECKED OUT" : (winnerIndex != nil ? "WINNER" : (isDraw ? "RESULT" : "SESSION COMPLETE")))
                 .font(OcheFont.label(14))
                 .tracking(3)
                 .foregroundStyle(Theme.textSecondary)
-            if let winnerIndex {
+            if let drillDarts {
+                Text("\(drillDarts) DARTS")
+                    .font(OcheFont.scoreDisplay(68))
+                    .foregroundStyle(Theme.accent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                Text(drillNote)
+                    .font(OcheFont.body(15))
+                    .foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
+            } else if let winnerIndex {
                 PlayerAvatar(name: players[winnerIndex].name, size: 68)
                     .padding(.top, 6)
                 Text(players[winnerIndex].name.uppercased())
@@ -218,6 +231,23 @@ struct GameOverView: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// How many darts the team needed, once the 170 drill is finished.
+    private var drillDarts: Int? {
+        mode == .practice170 && dartLog.last?.isCheckoutHit == true ? dartLog.count : nil
+    }
+
+    /// Who hit the double, and how it compares with the best so far.
+    private var drillNote: String {
+        let hitter = dartLog.last.map { players[$0.playerIndex].name } ?? ""
+        let earlier = matches
+            .filter { $0.mode == .practice170 && $0.id != savedRecord?.id }
+            .compactMap { FinishStats.drillDarts($0.dartLog) }
+            .min()
+        guard let earlier, let drillDarts else { return "\(hitter) hit the double" }
+        let verdict = drillDarts < earlier ? "New best, it was \(earlier)" : "Best so far: \(earlier)"
+        return "\(hitter) hit the double. \(verdict)"
     }
 
     /// 3-dart averages next to each other as bars. Only for 301/501, the one
@@ -301,10 +331,14 @@ struct GameOverView: View {
         let all = stats
         for i in rankedIndices where i < all.count {
             let key = PlayerName.key(players[i].name)
-            guard let before = changedProfiles
+            guard var before = changedProfiles
                 // New players have no old record; skipping them first also avoids
                 // reading a profile that Undo just deleted.
                 .first(where: { $0.before != nil && PlayerName.key($0.profile.name) == key })?.before else { continue }
+            // A best leg only counts against legs from the same starting score.
+            let earlier = matches.filter { $0.id != savedRecord?.id }.map(\.summary)
+            let start = config.startingScore
+            before.bestLeg = FinishStats.best(for: players[i].name, in: earlier)[.x01(start)] ?? 0
             let records = PersonalBest.records(stats: all[i], before: before)
             if !records.isEmpty {
                 return "New record for \(players[i].name): \(records.prefix(2).joined(separator: ", "))"
@@ -400,6 +434,13 @@ struct GameOverView: View {
                 }
             }
 
+            if let statTiles {
+                HStack(spacing: 6) {
+                    ForEach(Array(statTiles(i).enumerated()), id: \.offset) { _, tile in
+                        statBlock(tile.0, tile.1)
+                    }
+                }
+            } else {
             HStack(spacing: 6) {
                 statBlock("3-DART AVG", String(format: "%.1f", s.threeDartAverage))
                 statBlock("FIRST 9 AVG", String(format: "%.1f", s.firstNineAverage))
@@ -416,6 +457,7 @@ struct GameOverView: View {
                 scoreChip("100+", s.oneHundredPlus)
                 scoreChip("140+", s.oneFortyPlus)
                 scoreChip("180", s.oneEightys)
+            }
             }
         }
         .padding(10)
@@ -461,6 +503,7 @@ struct GameOverView: View {
 
         let allStats = stats
         let record = MatchRecord(mode: mode, playerNames: players.map(\.name), winnerIndex: winnerIndex, stats: allStats, dartLog: dartLog)
+        record.dailyKey = config.dailyKey
         modelContext.insert(record)
         savedRecord = record
 

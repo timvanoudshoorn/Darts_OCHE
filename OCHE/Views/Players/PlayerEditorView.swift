@@ -19,7 +19,7 @@ struct PlayerEditorView: View {
     /// A freshly picked photo waiting to be framed.
     @State private var cropping: CropItem? = nil
     @State private var inputMode: InputMode
-    @State private var favouriteDouble: Int
+    @State private var favouriteDoubles: [Int]
     @State private var walkOnFile: String?
     @State private var walkOnName: String?
     @State private var walkOnStart: Double
@@ -40,7 +40,7 @@ struct PlayerEditorView: View {
         let fallback = profile.map { PlayerPalette.automatic(for: $0.name) } ?? PlayerPalette.colors[0]
         _colorHex = State(initialValue: chosen != 0 ? chosen : fallback)
         _photo = State(initialValue: profile?.photoData)
-        _favouriteDouble = State(initialValue: profile?.favouriteDouble ?? 0)
+        _favouriteDoubles = State(initialValue: profile?.favourites ?? [])
         _walkOnFile = State(initialValue: profile?.walkOnFile)
         _walkOnName = State(initialValue: profile?.walkOnName)
         _walkOnStart = State(initialValue: profile?.walkOnStart ?? 0)
@@ -222,20 +222,34 @@ struct PlayerEditorView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Checkout suggestions try to end on this double.
+    /// Checkout suggestions lean towards these, when that costs nothing.
     private var doubleChoice: some View {
         HStack {
-            Text("FAVOURITE DOUBLE")
+            Text("FAVOURITE DOUBLES")
                 .font(OcheFont.label(13))
                 .foregroundStyle(Theme.textTertiary)
             Spacer()
-            Picker("Favourite double", selection: $favouriteDouble) {
-                Text("None").tag(0)
-                ForEach(Array(1...20), id: \.self) { Text("D\($0)").tag($0) }
-                Text("Bull").tag(25)
+            Menu {
+                ForEach(Array(1...20) + [25], id: \.self) { n in
+                    Toggle(DoublesEngine.label(n), isOn: Binding(
+                        get: { favouriteDoubles.contains(n) },
+                        set: { on in
+                            favouriteDoubles.removeAll { $0 == n }
+                            if on { favouriteDoubles.append(n) }
+                        }
+                    ))
+                }
+            } label: {
+                Text(favouriteDoubles.isEmpty
+                     ? "None"
+                     : favouriteDoubles.sorted().map(DoublesEngine.label).joined(separator: ", "))
+                    .font(OcheFont.bodyBold(15))
+                    .foregroundStyle(Theme.accent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .frame(minHeight: 44)
             }
-            .pickerStyle(.menu)
-            .tint(Theme.accent)
+            .menuActionDismissBehavior(.disabled)
         }
         .frame(minHeight: 44)
     }
@@ -336,7 +350,8 @@ struct PlayerEditorView: View {
             profile.name = cleanName
             profile.colorHex = colorHex
             profile.photoData = photo
-            profile.favouriteDouble = favouriteDouble
+            profile.favouriteDouble = 0
+            profile.favouriteDoubles = favouriteDoubles
             if profile.walkOnFile != walkOnFile { WalkOnStore.delete(profile.walkOnFile) }
             profile.walkOnFile = walkOnFile
             profile.walkOnName = walkOnName
@@ -345,7 +360,7 @@ struct PlayerEditorView: View {
             let new = PlayerProfile(name: cleanName)
             new.colorHex = colorHex
             new.photoData = photo
-            new.favouriteDouble = favouriteDouble
+            new.favouriteDoubles = favouriteDoubles
             new.walkOnFile = walkOnFile
             new.walkOnName = walkOnName
             new.walkOnStart = walkOnStart

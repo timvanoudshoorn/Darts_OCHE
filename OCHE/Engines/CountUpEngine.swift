@@ -19,18 +19,18 @@ struct CountUpState: Codable, Equatable {
 
     var isGameOver: Bool { isFinished }
 
-    init(players: [GamePlayer], totalRounds: Int) {
+    init(players: [GamePlayer], totalRounds: Int, handicaps: [Int] = []) {
         self.players = players
         self.totalRounds = totalRounds
-        self.scores = players.map { _ in 0 }
+        self.scores = players.indices.map { handicaps.headStart($0) }
         self.turnsCompleted = players.map { _ in 0 }
     }
 }
 
 final class CountUpEngine: GameEngineBase<CountUpState> {
 
-    init(players: [GamePlayer], totalRounds: Int = 7) {
-        super.init(initialState: CountUpState(players: players, totalRounds: totalRounds))
+    init(players: [GamePlayer], totalRounds: Int = 7, handicaps: [Int] = []) {
+        super.init(initialState: CountUpState(players: players, totalRounds: totalRounds, handicaps: handicaps))
     }
 
     var players: [GamePlayer] { current.players }

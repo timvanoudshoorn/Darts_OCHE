@@ -47,3 +47,32 @@ struct CheckoutSuggestionList: View {
         return Theme.textPrimary
     }
 }
+
+/// Shown when the darts left cannot finish: what to throw to leave a good number.
+struct CheckoutSetupHint: View {
+    let setup: CheckoutTable.Setup
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("SET UP")
+                .font(OcheFont.label(13))
+                .tracking(0.8)
+                .foregroundStyle(Theme.textSecondary)
+            Spacer(minLength: 4)
+            Text(setup.label)
+                .font(OcheFont.heading(18))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 2)
+                .background(Capsule().fill(Theme.surfaceElevated))
+                .foregroundStyle(Theme.textPrimary)
+            Text("leaves \(setup.leaves)")
+                .font(OcheFont.bodyBold(14))
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .padding(.horizontal, Spacing.md)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .cardStyle(cornerRadius: Corner.md)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Set up with \(setup.label), leaves \(setup.leaves)")
+    }
+}

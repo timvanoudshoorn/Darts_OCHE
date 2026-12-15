@@ -24,11 +24,11 @@ struct CricketState: Codable, Equatable {
 
     var isGameOver: Bool { winnerIndex != nil }
 
-    init(players: [GamePlayer], cutThroat: Bool = false) {
+    init(players: [GamePlayer], cutThroat: Bool = false, handicaps: [Int] = []) {
         self.players = players
         self.cutThroat = cutThroat
         self.marks = players.map { _ in [:] }
-        self.scores = players.map { _ in 0 }
+        self.scores = players.indices.map { (cutThroat ? -1 : 1) * handicaps.headStart($0) }
         self.turnsCompleted = players.map { _ in 0 }
     }
 
@@ -48,8 +48,8 @@ struct CricketState: Codable, Equatable {
 
 final class CricketEngine: GameEngineBase<CricketState> {
 
-    init(players: [GamePlayer], cutThroat: Bool = false) {
-        super.init(initialState: CricketState(players: players, cutThroat: cutThroat))
+    init(players: [GamePlayer], cutThroat: Bool = false, handicaps: [Int] = []) {
+        super.init(initialState: CricketState(players: players, cutThroat: cutThroat, handicaps: handicaps))
     }
 
     var players: [GamePlayer] { current.players }

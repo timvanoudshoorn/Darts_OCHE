@@ -10,6 +10,9 @@ struct ScoreCard: View {
     var subtitle: String? = nil
     /// Smaller layout when 3+ players share one row.
     var compact: Bool = false
+    /// Legs and sets won; nil when the match does not have them.
+    var legs: Int? = nil
+    var sets: Int? = nil
 
     @State private var slamScale: CGFloat = 1.0
 
@@ -40,6 +43,11 @@ struct ScoreCard: View {
                 .scaleEffect(slamScale, anchor: .leading)
                 .animation(.default, value: remaining)
 
+            if let legs {
+                WonBadges(legs: legs, sets: sets, compact: compact)
+                    .padding(.bottom, 4)
+            }
+
             if let subtitle {
                 Text(subtitle)
                     .font(OcheFont.body(13))
@@ -61,7 +69,39 @@ struct ScoreCard: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(playerName), \(remaining) remaining\(isActive && canFinish ? ", checkout possible" : "")\(isActive ? ", current turn" : "")\(subtitle.map { ", " + $0 } ?? "")")
+        .accessibilityLabel("\(playerName), \(remaining) remaining\(isActive && canFinish ? ", checkout possible" : "")\(isActive ? ", current turn" : "")\(legs.map { ", \($0) legs won" } ?? "")\(sets.map { ", \($0) sets won" } ?? "")\(subtitle.map { ", " + $0 } ?? "")")
+    }
+}
+
+/// The legs (and sets) a player has won, as big solid numbers.
+struct WonBadges: View {
+    var legs: Int
+    var sets: Int?
+    var compact: Bool = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let sets {
+                badge("SETS", "S", sets, filled: true)
+            }
+            badge("LEGS", "L", legs, filled: sets == nil)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func badge(_ long: String, _ short: String, _ count: Int, filled: Bool) -> some View {
+        HStack(spacing: 4) {
+            Text(compact ? short : long)
+                .font(OcheFont.label(11))
+            Text("\(count)")
+                .font(OcheFont.heading(compact ? 16 : 19))
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, compact ? 5 : 8)
+        .padding(.vertical, 1)
+        .background(Capsule().fill(filled ? Theme.accent : Theme.surfaceElevated))
+        .foregroundStyle(filled ? Theme.onAccent : Theme.textPrimary)
     }
 }
 
@@ -75,6 +115,8 @@ struct PlayerTable: View {
         var isActive: Bool
         /// Green number: this score can be finished.
         var isFinish: Bool = false
+        var legs: Int? = nil
+        var sets: Int? = nil
     }
 
     let rows: [Row]
@@ -123,6 +165,10 @@ struct PlayerTable: View {
                     .minimumScaleFactor(0.7)
             }
 
+            if let legs = row.legs {
+                WonBadges(legs: legs, sets: row.sets, compact: true)
+            }
+
             Text("\(row.value)")
                 .font(OcheFont.scoreDisplay(row.isActive ? 46 : 28))
                 .foregroundStyle(row.isFinish && row.isActive ? Theme.scoreCheckout : Theme.textPrimary)
@@ -140,7 +186,7 @@ struct PlayerTable: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(row.name), \(row.value)\(row.note.isEmpty ? "" : ", " + row.note)\(row.isActive ? ", current turn" : "")")
+        .accessibilityLabel("\(row.name), \(row.legs.map { "\($0) legs won, " } ?? "")\(row.sets.map { "\($0) sets won, " } ?? "")\(row.value)\(row.note.isEmpty ? "" : ", " + row.note)\(row.isActive ? ", current turn" : "")")
     }
 }
 

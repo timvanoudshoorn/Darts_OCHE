@@ -11,6 +11,8 @@ struct StatsView: View {
     private var matches: [MatchRecord]
 
     @State private var selectedPlayer: String? = nil
+    /// Which finish the "Best finish" tile shows.
+    @AppStorage("stats.finishVariant") private var finishTitle = "501"
 
     var body: some View {
         ZStack {
@@ -153,11 +155,22 @@ struct StatsView: View {
                     .foregroundStyle(Theme.textSecondary)
             }
             Spacer(minLength: 0)
+
+            NavigationLink(destination: ProgressStatsView(name: profile.name)) {
+                VStack(spacing: 2) {
+                    Image(systemName: "calendar")
+                        .symbolFont(18, weight: .bold)
+                    Text("Progress")
+                        .font(OcheFont.bodyBold(13))
+                }
+                .foregroundStyle(Theme.accent)
+                .frame(minWidth: 64, minHeight: 52)
+                .background(RoundedRectangle(cornerRadius: Corner.md).fill(Theme.surfaceElevated))
+            }
+            .buttonStyle(SquashButtonStyle())
         }
         .padding(Spacing.md)
         .cardStyle(cornerRadius: Corner.xxl)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(won) of \(played) matches won")
     }
 
     // MARK: Lifetime numbers
@@ -169,11 +182,30 @@ struct StatsView: View {
             statTile("Checkout rate", profile.totalCheckoutAttempts > 0 ? String(format: "%.0f%%", profile.lifetimeCheckoutPercentage) : "—")
             statTile("140+", "\(profile.total140Plus)")
             statTile("100+", "\(profile.total100Plus)")
-            statTile("Best leg", profile.bestLegDarts > 0 ? "\(profile.bestLegDarts) darts" : "—")
+            finishTile(profile)
             statTile("First 9 avg", String(format: "%.1f", profile.lifetimeFirstNineAverage))
             statTile("Best average", String(format: "%.1f", profile.bestThreeDartAverage))
             statTile("Matches", "\(profile.totalMatchesPlayed)")
         }
+    }
+
+    /// Fewest darts to finish, per starting score: a 9-dart finish from 170
+    /// says something else than one from 501.
+    private func finishTile(_ profile: PlayerProfile) -> some View {
+        let bests = FinishStats.best(for: profile.name, in: matches.map(\.summary))
+        let shown = FinishVariant.all.first { $0.title == finishTitle } ?? .x01(501)
+        return Menu {
+            Picker("Game", selection: $finishTitle) {
+                ForEach(FinishVariant.all, id: \.self) { variant in
+                    Text("\(variant.title): \(bests[variant].map { "\($0) darts" } ?? "no finish yet")")
+                        .tag(variant.title)
+                }
+            }
+        } label: {
+            statTile("Best finish \(shown.title)", bests[shown].map { "\($0) darts" } ?? "—")
+                .foregroundStyle(Theme.textPrimary)
+        }
+        .accessibilityHint("Choose the game")
     }
 
     private func statTile(_ label: String, _ value: String) -> some View {
@@ -222,7 +254,7 @@ struct StatsView: View {
 
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text("3-DART AVERAGE · 301 / 501")
+                Text("3-DART AVERAGE · STANDARD")
                     .font(OcheFont.label(13))
                     .tracking(0.8)
                     .foregroundStyle(Theme.textSecondary)

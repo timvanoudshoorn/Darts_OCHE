@@ -47,14 +47,15 @@ final class RuleFixesTests: XCTestCase {
         XCTAssertTrue(engine.currentTurnDarts.isEmpty)
     }
 
-    func testPractice170CheckoutResetsTo170AndPassesOn() {
+    func testPractice170CheckoutEndsTheGame() {
         let engine = Practice170Engine(players: players(2))
         engine.throwDart(Dart(value: 20, multiplier: .triple))   // 110
         engine.throwDart(Dart(value: 20, multiplier: .triple))   // 50
         XCTAssertEqual(engine.throwDart(Dart(value: 25, multiplier: .double)), .checkout)
         XCTAssertEqual(engine.roundsFinished(for: 0), 1)
-        XCTAssertEqual(engine.sharedScore, 170)
-        XCTAssertEqual(engine.currentPlayerIndex, 1)
+        XCTAssertTrue(engine.isSessionOver)
+        XCTAssertEqual(engine.dartLog.count, 3)
+        XCTAssertEqual(engine.currentPlayerIndex, 0)
     }
 
     func testPractice170FirstDartBustPassesOnRightAway() {
@@ -82,15 +83,48 @@ final class RuleFixesTests: XCTestCase {
 
     // MARK: Killer
 
-    func testKillerSelfKnockoutEndsTheTurn() {
-        let engine = KillerEngine(players: players(3), startingLives: 1)
-        engine.throwAssignmentDart(Dart(value: 1))
-        engine.throwAssignmentDart(Dart(value: 2))
-        engine.throwAssignmentDart(Dart(value: 3))
-        // Player 0 goes live with a triple, then hits their own number.
+    private func claimedKiller(lives: Int) -> KillerEngine {
+        let engine = KillerEngine(players: players(3), startingLives: lives)
+        for n in 1...3 { engine.throwAssignmentDart(Dart(value: n)) }
+        return engine
+    }
+
+    func testKillerNeedsAsManyHitsAsThereAreLives() {
+        let engine = claimedKiller(lives: 5)
         engine.throwDart(Dart(value: 1, multiplier: .triple))
-        engine.throwDart(Dart(value: 1, multiplier: .single))
-        XCTAssertEqual(engine.lives(for: 0), 0)
+        XCTAssertEqual(engine.lives(for: 0), 3)
+        XCTAssertFalse(engine.isLive(0))
+        engine.throwDart(Dart(value: 1, multiplier: .triple))
+        XCTAssertEqual(engine.lives(for: 0), 5)
+        XCTAssertTrue(engine.isLive(0))
+    }
+
+    func testAHitKillerHasToFillUpAgain() {
+        let engine = claimedKiller(lives: 3)
+        engine.throwDart(Dart(value: 1, multiplier: .triple))
+        engine.throwDart(Dart.miss)
+        engine.throwDart(Dart.miss)
+        engine.throwDart(Dart(value: 2, multiplier: .triple))
+        engine.throwDart(Dart(value: 1, multiplier: .double))
+        XCTAssertEqual(engine.lives(for: 0), 1)
+        XCTAssertFalse(engine.isLive(0))
+        XCTAssertFalse(engine.isOut(0))
+    }
+
+    func testBeingHitOnZeroLivesKnocksOut() {
+        let engine = claimedKiller(lives: 1)
+        engine.throwDart(Dart(value: 1))
+        XCTAssertFalse(engine.isOut(1))
+        engine.throwDart(Dart(value: 2))
+        XCTAssertTrue(engine.isOut(1))
+        XCTAssertFalse(engine.isGameOver)
+    }
+
+    func testKillerSelfKnockoutEndsTheTurn() {
+        let engine = claimedKiller(lives: 1)
+        engine.throwDart(Dart(value: 1))
+        engine.throwDart(Dart(value: 1))
+        XCTAssertTrue(engine.isOut(0))
         XCTAssertFalse(engine.isGameOver)
         XCTAssertEqual(engine.currentPlayerIndex, 1)
     }

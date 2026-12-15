@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-/// Killer: bull-off to claim a number, go live, then hunt opponents' lives.
+/// Killer: bull-off to claim a number, collect lives, then take the others'.
 struct KillerGameView: View {
     let config: GameLaunchConfig
     @StateObject var engine: KillerEngine
@@ -82,9 +82,10 @@ struct KillerGameView: View {
                         KillerCard(
                             playerName: engine.players[i].name,
                             number: engine.assignedNumber(for: i),
-                            marks: engine.marks(for: i),
                             isLive: engine.isLive(i),
+                            isOut: engine.isOut(i),
                             lives: engine.lives(for: i),
+                            maxLives: engine.maxLives,
                             isActive: i == engine.currentPlayerIndex,
                             accent: accent,
                             compact: compact
@@ -132,7 +133,7 @@ struct KillerGameView: View {
 
     /// Numbers of players who are out.
     private var deadSegments: Set<Int> {
-        Set(engine.players.indices.filter { engine.lives(for: $0) <= 0 }.compactMap { engine.assignedNumber(for: $0) })
+        Set(engine.players.indices.filter { engine.isOut($0) }.compactMap { engine.assignedNumber(for: $0) })
     }
 
     /// Bull-off assignment pad: exactly one dart, single multiplier only, and
@@ -150,50 +151,42 @@ struct KillerGameView: View {
         }
     }
 
-    /// Building-lives pad for a player who has claimed a number but isn't a
-    /// killer yet — just Hit (own number) or Miss, no full grid.
+    /// Pad for a player who is still collecting lives: how they hit their own
+    /// number, or Miss. No full grid.
     private var hitMissPad: some View {
         let ownNumber = engine.assignedNumber(for: engine.currentPlayerIndex) ?? 0
-        return HStack(spacing: 8) {
-            Button {
-                handleThrow(Dart(value: ownNumber, multiplier: .single))
-            } label: {
-                Label("HIT", systemImage: "checkmark")
-                    .font(OcheFont.button(26))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 22)
-                    .background(RoundedRectangle(cornerRadius: Corner.lg).fill(Theme.green.opacity(0.22)))
-                    .overlay(RoundedRectangle(cornerRadius: Corner.lg).strokeBorder(Theme.green, lineWidth: 2))
-                    .foregroundStyle(Theme.green)
+        return VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                HitMissButton(title: "HIT", subtitle: "+1 life", systemImage: "checkmark", tint: Theme.green, height: 72) {
+                    handleThrow(Dart(value: ownNumber, multiplier: .single))
+                }
+                HitMissButton(title: "D", subtitle: "+2", tint: Theme.double, height: 72) {
+                    handleThrow(Dart(value: ownNumber, multiplier: .double))
+                }
+                HitMissButton(title: "T", subtitle: "+3", tint: Theme.triple, height: 72) {
+                    handleThrow(Dart(value: ownNumber, multiplier: .triple))
+                }
             }
-            .buttonStyle(SquashButtonStyle())
-            .frame(maxWidth: .infinity)
 
-            Button {
+            HitMissButton(title: "MISS", tint: Theme.textSecondary, filled: false, height: 56) {
                 handleThrow(Dart.miss)
-            } label: {
-                Text("MISS")
-                    .font(OcheFont.button(22))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 22)
-                    .background(RoundedRectangle(cornerRadius: Corner.lg).fill(Theme.surfaceElevated))
-                    .overlay(RoundedRectangle(cornerRadius: Corner.lg).strokeBorder(Theme.stroke, lineWidth: 1))
-                    .foregroundStyle(Theme.textSecondary)
             }
-            .buttonStyle(SquashButtonStyle())
-            .frame(maxWidth: .infinity)
         }
     }
 
-    /// Hunting pad for a live killer: only other players' claimed (and still
-    /// alive) numbers are targetable, plus Miss — never your own number or an
-    /// unclaimed one.
+    /// Hunting pad for a Killer: pick single, double or triple, then tap who
+    /// was hit. A rival without lives goes out on any hit.
     private var killerLivePad: some View {
         let p = engine.currentPlayerIndex
-        // One button per rival still alive: tap who you hit. A hit takes one
-        // life, so there is no multiplier to pick.
-        let rivals = engine.players.indices.filter { $0 != p && engine.lives(for: $0) > 0 }
+        let rivals = engine.players.indices.filter { $0 != p && !engine.isOut($0) }
         return VStack(spacing: 8) {
+            Picker("Multiplier", selection: $multiplier) {
+                Text("Single -1").tag(Multiplier.single)
+                Text("Double -2").tag(Multiplier.double)
+                Text("Triple -3").tag(Multiplier.triple)
+            }
+            .pickerStyle(.segmented)
+
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 ForEach(rivals, id: \.self) { i in
                     if let n = engine.assignedNumber(for: i) {
@@ -202,9 +195,10 @@ struct KillerGameView: View {
                             subtitle: "HIT #\(n)",
                             systemImage: "scope",
                             tint: Theme.bust,
-                            height: 72
+                            height: 64
                         ) {
-                            handleThrow(Dart(value: n, multiplier: .single))
+                            handleThrow(Dart(value: n, multiplier: multiplier))
+                            multiplier = .single
                         }
                     }
                 }
@@ -212,6 +206,7 @@ struct KillerGameView: View {
 
             HitMissButton(title: "MISS", tint: Theme.textSecondary, filled: false, height: 56) {
                 handleThrow(Dart.miss)
+                multiplier = .single
             }
         }
     }
@@ -229,8 +224,8 @@ struct KillerGameView: View {
             text = "\(engine.currentPlayer.name) is a Killer — hit a rival's number"
             isKillerBanner = true
         } else if let number = engine.assignedNumber(for: p) {
-            let remaining = max(0, 3 - engine.marks(for: p))
-            text = "\(engine.currentPlayer.name): hit \(number) — \(remaining) more to go live"
+            let remaining = max(0, engine.maxLives - engine.lives(for: p))
+            text = "\(engine.currentPlayer.name): hit \(number) — \(remaining) more to be Killer"
             isKillerBanner = false
         } else {
             text = "\(engine.currentPlayer.name)'s turn"
@@ -296,6 +291,8 @@ struct KillerGameView: View {
         let playerName = engine.currentPlayer.name
         let cell = cellState(dart)
         let previousPlayerIndex = p
+        let target = engine.players.indices.first { engine.assignedNumber(for: $0) == dart.value }
+        let targetWasOut = target.map { engine.isOut($0) } ?? false
 
         let gameEnded = engine.throwDart(dart)
 
@@ -314,12 +311,12 @@ struct KillerGameView: View {
         switch cell {
         case .target:
             if engine.isLive(previousPlayerIndex) {
-                popup = PopupEvent(title: "Going Live!", subtitle: "\(playerName) is live", icon: "flame.fill", kind: .success, color: accent)
+                popup = PopupEvent(title: "Killer!", subtitle: "\(playerName) is a Killer", icon: "flame.fill", kind: .success, color: accent)
                 HapticManager.shared.bigHit()
                 SoundManager.shared.play(.doubleHit)
             } else {
-                let toGo = max(0, 3 - engine.marks(for: previousPlayerIndex))
-                popup = PopupEvent(title: "Hit", subtitle: "\(toGo) more to go live", icon: "checkmark.circle.fill", kind: .info, color: accent)
+                let toGo = max(0, engine.maxLives - engine.lives(for: previousPlayerIndex))
+                popup = PopupEvent(title: "Hit", subtitle: "\(toGo) more to be Killer", icon: "checkmark.circle.fill", kind: .info, color: accent)
                 HapticManager.shared.dartThrown()
                 SoundManager.shared.play(.dartHit)
             }
@@ -340,7 +337,9 @@ struct KillerGameView: View {
             SoundManager.shared.play(.dartHit)
         }
 
-        if engine.currentPlayerIndex != previousPlayerIndex {
+        if let target, !targetWasOut, engine.isOut(target) {
+            popup = PopupEvent(title: "Out!", subtitle: "\(engine.players[target].name) is out", icon: "heart.slash.fill", kind: .bust, color: Theme.bust)
+        } else if engine.currentPlayerIndex != previousPlayerIndex {
             popup = .turnDone(next: engine.currentPlayer.name)
             HapticManager.shared.turnAdvance()
             SoundManager.shared.play(.turnAdvance)
@@ -352,14 +351,13 @@ struct KillerGameView: View {
 struct KillerCard: View {
     var playerName: String
     var number: Int?
-    var marks: Int
     var isLive: Bool
+    var isOut: Bool
     var lives: Int
+    var maxLives: Int
     var isActive: Bool
     var accent: Color
     var compact: Bool = false
-
-    private var isEliminated: Bool { lives == 0 }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -369,7 +367,7 @@ struct KillerCard: View {
                     .foregroundStyle(isActive ? Theme.textPrimary : Theme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                    .strikethrough(isEliminated)
+                    .strikethrough(isOut)
                 Spacer()
                 Image(systemName: isLive ? "skull.fill" : "heart.fill")
                     .foregroundStyle(isLive ? Theme.bust : accent)
@@ -379,36 +377,48 @@ struct KillerCard: View {
                 .font(OcheFont.scoreDisplay(compact ? 32 : 52))
                 .foregroundStyle(Theme.textPrimary)
 
-            if !isLive {
-                HStack(spacing: 4) {
-                    ForEach(0..<3) { i in
-                        Circle()
-                            .fill(i < marks ? accent : Theme.stroke)
-                            .frame(width: 8, height: 8)
-                    }
-                }
-            } else {
+            if isOut {
+                Text("OUT")
+                    .font(OcheFont.label(11))
+                    .foregroundStyle(Theme.textTertiary)
+            } else if isLive {
                 Label("KILLER", systemImage: "bolt.heart.fill")
                     .font(OcheFont.label(11))
                     .foregroundStyle(Theme.bust)
+            } else {
+                Text("BUILDING")
+                    .font(OcheFont.label(11))
+                    .foregroundStyle(Theme.textTertiary)
             }
 
-            HStack(spacing: 4) {
-                ForEach(0..<max(lives, 0), id: \.self) { _ in
-                    Image(systemName: "heart.fill")
-                        .font(.caption2)
-                        .foregroundStyle(Theme.bust)
-                }
-                if lives == 0 {
-                    Text("OUT")
-                        .font(OcheFont.label(11))
-                        .foregroundStyle(Theme.textTertiary)
-                }
-            }
+            livesRow
         }
         .padding(compact ? Spacing.sm : Spacing.md)
         .frame(maxWidth: .infinity)
-        .opacity(isEliminated ? 0.4 : 1.0)
+        .opacity(isOut ? 0.4 : 1.0)
         .cardStyle(cornerRadius: Corner.xl, isHighlighted: isActive, highlightColor: accent)
+    }
+
+    /// A heart per life, filled or empty; as a number when there are too many
+    /// to fit on a card.
+    private var livesRow: some View {
+        HStack(spacing: 4) {
+            if maxLives <= (compact ? 4 : 7) {
+                ForEach(0..<max(maxLives, 1), id: \.self) { i in
+                    Image(systemName: i < lives ? "heart.fill" : "heart")
+                        .font(.caption2)
+                        .foregroundStyle(i < lives ? Theme.bust : Theme.textTertiary)
+                }
+            } else {
+                Image(systemName: "heart.fill")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.bust)
+                Text("\(lives)/\(maxLives)")
+                    .font(OcheFont.label(11))
+                    .foregroundStyle(Theme.textPrimary)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(lives) of \(maxLives) lives")
     }
 }

@@ -10,23 +10,29 @@ struct ModeSelectView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    NavigationLink(value: Route.tournament) {
-                        tournamentCard
+                    NavigationLink(value: Route.daily) {
+                        banner("calendar", "Daily Challenge", DailyChallenge.on(Date()).mode.title)
                     }
                     .buttonStyle(SquashButtonStyle())
 
-                    ForEach(Array(GameMode.allCases.enumerated()), id: \.element) { idx, mode in
-                        NavigationLink(value: Route.setup(mode)) {
-                            ModeCard(mode: mode)
+                    ForEach(GameMode.Category.allCases, id: \.self) { category in
+                        header(category.rawValue)
+                        ForEach(category.modes) { mode in
+                            NavigationLink(value: Route.setup(mode)) {
+                                ModeCard(mode: mode)
+                            }
+                            .buttonStyle(SquashButtonStyle())
+                            .opacity(appeared ? 1 : 0)
+                            .offset(y: appeared ? 0 : 20)
+                            .animation(Motion.reveal, value: appeared)
                         }
-                        .buttonStyle(SquashButtonStyle())
-                        .opacity(appeared ? 1 : 0)
-                        .offset(y: appeared ? 0 : 20)
-                        .animation(
-                            Motion.reveal.delay(Double(idx) * 0.05),
-                            value: appeared
-                        )
                     }
+
+                    header("Tournament")
+                    NavigationLink(value: Route.tournament) {
+                        banner("trophy.fill", "Knockout", "For 3 to 8 players")
+                    }
+                    .buttonStyle(SquashButtonStyle())
                 }
                 .padding(Spacing.xl)
                 .padding(.bottom, Spacing.xxxl)
@@ -39,14 +45,23 @@ struct ModeSelectView: View {
         .onAppear { appeared = true }
     }
 
-    private var tournamentCard: some View {
+    private func header(_ title: String) -> some View {
+        Text(title.uppercased())
+            .font(OcheFont.label(13))
+            .tracking(1)
+            .foregroundStyle(Theme.textTertiary)
+            .padding(.top, 8)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func banner(_ icon: String, _ title: String, _ subtitle: String) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: "trophy.fill")
+            Image(systemName: icon)
                 .symbolFont(22, weight: .bold)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Tournament")
+                Text(title)
                     .font(OcheFont.heading(20))
-                Text("Knockout for 3 to 8 players")
+                Text(subtitle)
                     .font(OcheFont.body(13))
                     .opacity(0.75)
             }

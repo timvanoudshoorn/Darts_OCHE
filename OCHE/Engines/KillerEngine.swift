@@ -4,16 +4,17 @@ import Foundation
 ///
 /// Rules implemented:
 /// - **Assignment ("bull-off")**: each player throws one dart in turn. Landing on
-///   an unclaimed number 1-20 assigns that as their number (heart icon). Misses,
-///   Bull, or an already-claimed number don't count — that player throws again.
-/// - **Going live**: hitting your own number adds marks equal to the multiplier
-///   (capped at 3). At 3 marks you "go live" — heart becomes a skull.
-/// - **Killing**: once live, hitting *any other player's* number removes lives
-///   equal to the multiplier (single = -1, double = -2, triple = -3).
-/// - **Self-damage**: once live, hitting your *own* number again removes lives
-///   from yourself by the multiplier — going live makes your own number
-///   dangerous too, the classic Killer risk/reward.
-/// - **Win**: last player with lives remaining wins.
+///   an unclaimed number 1-20 assigns that as their number. Misses, Bull, or an
+///   already-claimed number don't count — that player throws again.
+/// - **Lives**: everyone starts with none. Hitting your own number adds lives
+///   equal to the multiplier, up to the match's maximum.
+/// - **Killer**: a player with the maximum number of lives.
+/// - **Killing**: a Killer who hits another player's number takes lives equal
+///   to the multiplier (single 1, double 2, triple 3). The victim is no longer
+///   a Killer until back at the maximum.
+/// - **Self-damage**: a Killer who hits their own number loses lives the same way.
+/// - **Out**: being hit down to 0, or being hit while still on 0.
+/// - **Win**: last player still in wins.
 struct KillerState: Codable, Equatable {
     enum Phase: Codable, Equatable {
         case assignment
@@ -25,10 +26,9 @@ struct KillerState: Codable, Equatable {
 
     /// Each player's assigned board number (1-20), or `nil` until assigned.
     var assignedNumber: [Int?]
-    /// Progress toward going live (0...3).
-    var marks: [Int]
-    var isLive: [Bool]
+    /// 0...startingLives; at the maximum the player is a Killer.
     var lives: [Int]
+    var isOut: [Bool]
 
     var phase: Phase = .assignment
     /// Whose turn it is during the assignment ("bull-off") phase.
@@ -43,21 +43,21 @@ struct KillerState: Codable, Equatable {
 
     var isGameOver: Bool { winnerIndex != nil }
 
-    init(players: [GamePlayer], startingLives: Int = 3) {
+    init(players: [GamePlayer], startingLives: Int = 3, handicaps: [Int] = []) {
         self.players = players
         self.startingLives = startingLives
         self.assignedNumber = players.map { _ in nil }
-        self.marks = players.map { _ in 0 }
-        self.isLive = players.map { _ in false }
-        self.lives = players.map { _ in startingLives }
+        // A head start is lives already collected, short of being a Killer.
+        self.lives = players.indices.map { min(max(0, handicaps.headStart($0)), startingLives - 1) }
+        self.isOut = players.map { _ in false }
         self.turnsCompleted = players.map { _ in 0 }
     }
 }
 
 final class KillerEngine: GameEngineBase<KillerState> {
 
-    init(players: [GamePlayer], startingLives: Int = 3) {
-        super.init(initialState: KillerState(players: players, startingLives: startingLives))
+    init(players: [GamePlayer], startingLives: Int = 3, handicaps: [Int] = []) {
+        super.init(initialState: KillerState(players: players, startingLives: startingLives, handicaps: handicaps))
     }
 
     var players: [GamePlayer] { current.players }
@@ -70,8 +70,10 @@ final class KillerEngine: GameEngineBase<KillerState> {
     var dartLog: [DartLogEntry] { current.dartLog }
 
     func assignedNumber(for player: Int) -> Int? { current.assignedNumber[player] }
-    func marks(for player: Int) -> Int { current.marks[player] }
-    func isLive(_ player: Int) -> Bool { current.isLive[player] }
+    /// Lives needed to be a Killer.
+    var maxLives: Int { current.startingLives }
+    func isLive(_ player: Int) -> Bool { !current.isOut[player] && current.lives[player] >= current.startingLives }
+    func isOut(_ player: Int) -> Bool { current.isOut[player] }
     func lives(for player: Int) -> Int { current.lives[player] }
 
     /// Throws one dart during the bull-off assignment phase. If `dart` lands on
@@ -109,32 +111,30 @@ final class KillerEngine: GameEngineBase<KillerState> {
             state.currentTurnDarts.append(dart)
 
             if dart.value >= 1, dart.value <= 20, dart.points > 0,
-               let targetIdx = state.assignedNumber.firstIndex(of: dart.value) {
+               let target = state.assignedNumber.firstIndex(of: dart.value), !state.isOut[target] {
+                let hits = dart.multiplier.rawValue
+                let isKiller = state.lives[p] >= state.startingLives
 
-                if targetIdx == p {
-                    if !state.isLive[p] {
-                        state.marks[p] = min(3, state.marks[p] + dart.multiplier.rawValue)
-                        if state.marks[p] >= 3 { state.isLive[p] = true }
-                    } else {
-                        state.lives[p] = max(0, state.lives[p] - dart.multiplier.rawValue)
-                    }
-                } else if state.isLive[p] {
-                    state.lives[targetIdx] = max(0, state.lives[targetIdx] - dart.multiplier.rawValue)
+                if target == p, !isKiller {
+                    state.lives[p] = min(state.startingLives, state.lives[p] + hits)
+                } else if isKiller {
+                    state.lives[target] = max(0, state.lives[target] - hits)
+                    if state.lives[target] == 0 { state.isOut[target] = true }
                 }
             }
 
             state.dartLog.append(DartLogEntry(playerIndex: p, turnIndex: state.turnsCompleted[p], dart: dart))
 
-            let alive = state.players.indices.filter { state.lives[$0] > 0 }
+            let alive = state.players.indices.filter { !state.isOut[$0] }
             if alive.count <= 1 {
                 state.winnerIndex = alive.first ?? p
                 gameEnded = true
-            } else if state.currentTurnDarts.count >= 3 || state.lives[p] == 0 {
+            } else if state.currentTurnDarts.count >= 3 || state.isOut[p] {
                 // A player who knocked themselves out cannot keep throwing.
                 state.turnsCompleted[p] += 1
                 state.currentTurnDarts = []
                 var next = (p + 1) % state.players.count
-                while state.lives[next] == 0, next != p {
+                while state.isOut[next], next != p {
                     next = (next + 1) % state.players.count
                 }
                 state.currentPlayerIndex = next

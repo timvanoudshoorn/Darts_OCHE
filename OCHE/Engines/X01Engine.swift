@@ -33,15 +33,25 @@ struct X01State: Codable, Equatable {
 
     var isGameOver: Bool { winnerIndex != nil }
 
-    init(players: [GamePlayer], startingScore: Int, legsToWin: Int = 1, setsToWin: Int = 1) {
+    /// Points each player starts ahead (negative: behind). Optional so matches
+    /// saved by older builds still decode.
+    var handicaps: [Int]? = nil
+
+    /// What player `index` has to score in a leg.
+    func startScore(_ index: Int) -> Int {
+        max(2, startingScore - (handicaps ?? []).headStart(index))
+    }
+
+    init(players: [GamePlayer], startingScore: Int, legsToWin: Int = 1, setsToWin: Int = 1, handicaps: [Int] = []) {
         self.players = players
         self.startingScore = startingScore
         self.legsToWin = max(1, legsToWin)
         self.setsToWin = max(1, setsToWin)
         self.legsWon = players.map { _ in 0 }
         self.setsWon = players.map { _ in 0 }
-        self.scores = players.map { _ in startingScore }
-        self.scoreAtTurnStart = startingScore
+        self.handicaps = handicaps.contains { $0 != 0 } ? handicaps : nil
+        self.scores = players.indices.map { max(2, startingScore - handicaps.headStart($0)) }
+        self.scoreAtTurnStart = max(2, startingScore - handicaps.headStart(0))
         self.turnsCompleted = players.map { _ in 0 }
     }
 }
@@ -59,8 +69,8 @@ enum X01ThrowOutcome: Equatable {
 
 final class X01Engine: GameEngineBase<X01State> {
 
-    init(players: [GamePlayer], startingScore: Int, legsToWin: Int = 1, setsToWin: Int = 1) {
-        super.init(initialState: X01State(players: players, startingScore: startingScore, legsToWin: legsToWin, setsToWin: setsToWin))
+    init(players: [GamePlayer], startingScore: Int, legsToWin: Int = 1, setsToWin: Int = 1, handicaps: [Int] = []) {
+        super.init(initialState: X01State(players: players, startingScore: startingScore, legsToWin: legsToWin, setsToWin: setsToWin, handicaps: handicaps))
     }
 
     var players: [GamePlayer] { current.players }
@@ -159,7 +169,16 @@ final class X01Engine: GameEngineBase<X01State> {
             return VisitDecomposer.darts(total: total, count: 3, lastMustBeDouble: true) == nil ? .bust : .finish
         }
         if total > remaining || remaining - total == 1 { return .bust }
-        return .normal(askDoubles: CheckoutTable.isCheckoutPossible(remaining))
+        return .normal(askDoubles: Self.couldHaveThrownAtDouble(remaining: remaining, scored: total))
+    }
+
+    /// Whether a visit that did not finish can have had darts at a double, so
+    /// it is worth asking. Either the player started on a one-dart finish, or
+    /// one scoring dart could have brought them there (110 and lower) and they
+    /// ended the visit in double range (50 or lower).
+    static func couldHaveThrownAtDouble(remaining: Int, scored: Int) -> Bool {
+        if CheckoutTable.isOneDartFinish(remaining) { return true }
+        return remaining <= 110 && remaining - scored <= 50
     }
 
     /// Plays a typed-in visit total as darts. `dartsUsed` only matters for a
@@ -220,11 +239,11 @@ final class X01Engine: GameEngineBase<X01State> {
             state.legsWon = state.players.map { _ in 0 }
         }
         state.leg += 1
-        state.scores = state.players.map { _ in state.startingScore }
-        state.scoreAtTurnStart = state.startingScore
+        state.scores = state.players.indices.map { state.startScore($0) }
         state.currentTurnDarts = []
         // The throw to start moves on one player every leg.
         state.currentPlayerIndex = state.leg % state.players.count
+        state.scoreAtTurnStart = state.scores[state.currentPlayerIndex]
         return .legWon
     }
 

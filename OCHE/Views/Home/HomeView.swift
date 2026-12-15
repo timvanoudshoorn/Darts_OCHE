@@ -86,7 +86,7 @@ struct HomeView: View {
                     Text("Step up to the oche")
                         .font(OcheFont.heading(26))
                         .foregroundStyle(Theme.textPrimary)
-                    Text("Seven games, one board.")
+                    Text("Ten games, one board.")
                         .font(OcheFont.body(15))
                         .foregroundStyle(Theme.textSecondary)
                 }

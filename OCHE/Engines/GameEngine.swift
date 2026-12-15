@@ -29,6 +29,14 @@ struct DartLogEntry: Codable, Equatable {
     /// Which leg of a match this dart belongs to, counting from 0. `nil` in
     /// modes without legs and in matches saved before legs existed.
     var leg: Int? = nil
+    /// What was being aimed at, where that is not the board as a whole: the
+    /// double being practised, or the finish asked by the checkout trainer.
+    var target: Int? = nil
+}
+
+extension Array where Element == Int {
+    /// The head start of player `index`; nothing when not listed.
+    func headStart(_ index: Int) -> Int { indices.contains(index) ? self[index] : 0 }
 }
 
 extension Array where Element == DartLogEntry {

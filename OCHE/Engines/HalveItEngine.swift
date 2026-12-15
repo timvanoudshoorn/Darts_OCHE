@@ -48,10 +48,10 @@ struct HalveItState: Codable, Equatable {
     /// past the end (the screen still draws during the game-over delay).
     var currentTarget: HalveItTarget { targets[min(currentRound, targets.count - 1)] }
 
-    init(players: [GamePlayer], targets: [HalveItTarget] = HalveItState.defaultTargets) {
+    init(players: [GamePlayer], targets: [HalveItTarget] = HalveItState.defaultTargets, handicaps: [Int] = []) {
         self.players = players
         self.targets = targets
-        self.scores = players.map { _ in 0 }
+        self.scores = players.indices.map { max(0, handicaps.headStart($0)) }
         self.turnsCompleted = players.map { _ in 0 }
     }
 }
@@ -65,8 +65,8 @@ enum HalveItOutcome: Equatable {
 
 final class HalveItEngine: GameEngineBase<HalveItState> {
 
-    init(players: [GamePlayer], targets: [HalveItTarget] = HalveItState.defaultTargets) {
-        super.init(initialState: HalveItState(players: players, targets: targets))
+    init(players: [GamePlayer], targets: [HalveItTarget] = HalveItState.defaultTargets, handicaps: [Int] = []) {
+        super.init(initialState: HalveItState(players: players, targets: targets, handicaps: handicaps))
     }
 
     var players: [GamePlayer] { current.players }

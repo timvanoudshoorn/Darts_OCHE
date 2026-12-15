@@ -31,7 +31,7 @@ struct RivalsView: View {
 
     private func page(_ a: String, _ b: String) -> some View {
         let rivalry = Rivalry.between(a, b, results: matches.map(\.rivalryResult))
-        return VStack(spacing: 20) {
+        return VStack(spacing: 10) {
             HStack(alignment: .top) {
                 side(a, other: b) { first = $0 }
                 Text("VS")
@@ -63,23 +63,52 @@ struct RivalsView: View {
                         .multilineTextAlignment(.center)
                 }
 
-                VStack(spacing: 8) {
-                    Text("LAST MATCHES, NEWEST FIRST")
-                        .font(OcheFont.label(12))
-                        .foregroundStyle(Theme.textTertiary)
-                    HStack(spacing: 8) {
-                        ForEach(Array(rivalry.recent.enumerated()), id: \.offset) { _, winner in
-                            PlayerAvatar(name: winner, size: 30)
-                        }
-                    }
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Recent winners: \(rivalry.recent.joined(separator: ", "))")
             }
+
+            comparison(a, b)
 
             Spacer(minLength: 0)
         }
         .padding(Spacing.xl)
+    }
+
+    /// Both players' lifetime numbers next to each other; the better one is lit.
+    @ViewBuilder
+    private func comparison(_ a: String, _ b: String) -> some View {
+        if let first = profiles.first(where: { $0.name == a }),
+           let second = profiles.first(where: { $0.name == b }) {
+            VStack(spacing: 6) {
+                line("3-DART AVG", first.lifetimeThreeDartAverage, second.lifetimeThreeDartAverage, "%.1f")
+                line("FIRST 9 AVG", first.lifetimeFirstNineAverage, second.lifetimeFirstNineAverage, "%.1f")
+                line("BEST AVG", first.bestThreeDartAverage, second.bestThreeDartAverage, "%.1f")
+                line("CHECKOUT %", first.lifetimeCheckoutPercentage, second.lifetimeCheckoutPercentage, "%.0f")
+                line("BEST CHECKOUT", Double(first.bestCheckoutPoints), Double(second.bestCheckoutPoints), "%.0f")
+                line("180s", Double(first.total180s), Double(second.total180s), "%.0f")
+                line("MATCHES WON", Double(first.totalMatchesWon), Double(second.totalMatchesWon), "%.0f")
+            }
+            .padding(Spacing.md)
+            .cardStyle(cornerRadius: Corner.xl)
+        }
+    }
+
+    private func line(_ label: String, _ a: Double, _ b: Double, _ format: String) -> some View {
+        let text = { (value: Double) in value > 0 ? String(format: format, value) : "—" }
+        return HStack {
+            Text(text(a))
+                .font(OcheFont.heading(19))
+                .foregroundStyle(a > b ? Theme.accent : Theme.textPrimary)
+                .frame(width: 64, alignment: .leading)
+            Text(label)
+                .font(OcheFont.label(11))
+                .foregroundStyle(Theme.textTertiary)
+                .frame(maxWidth: .infinity)
+            Text(text(b))
+                .font(OcheFont.heading(19))
+                .foregroundStyle(b > a ? Theme.accent : Theme.textPrimary)
+                .frame(width: 64, alignment: .trailing)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label): \(text(a)) against \(text(b))")
     }
 
     private func side(_ name: String, other: String, pick: @escaping (String) -> Void) -> some View {
@@ -89,7 +118,7 @@ struct RivalsView: View {
             }
         } label: {
             VStack(spacing: 8) {
-                PlayerAvatar(name: name, size: 88)
+                PlayerAvatar(name: name, size: 60)
                 HStack(spacing: 4) {
                     Text(name)
                         .font(OcheFont.heading(20))
@@ -107,7 +136,7 @@ struct RivalsView: View {
 
     private func score(_ wins: Int, leads: Bool) -> some View {
         Text("\(wins)")
-            .font(OcheFont.scoreDisplay(96))
+            .font(OcheFont.scoreDisplay(64))
             .foregroundStyle(leads ? Theme.accent : Theme.textPrimary)
     }
 }

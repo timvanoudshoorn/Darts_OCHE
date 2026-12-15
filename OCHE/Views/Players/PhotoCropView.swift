@@ -56,29 +56,14 @@ struct PhotoCropView: View {
             Theme.background.ignoresSafeArea()
 
             VStack(spacing: 16) {
-                HStack {
-                    Button("Cancel", action: onCancel)
-                        .font(OcheFont.bodyBold(16))
-                        .foregroundStyle(Theme.textSecondary)
-                        .frame(minHeight: 44)
-                    Spacer()
-                    Text("Move and Zoom")
-                        .font(OcheFont.heading(20))
-                        .foregroundStyle(Theme.textPrimary)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    Button("Done") {
-                        if let data = render() { onDone(data) }
-                    }
-                    .font(OcheFont.heading(18))
-                    .foregroundStyle(Theme.accent)
+                Text("Move and Zoom")
+                    .font(OcheFont.heading(20))
+                    .foregroundStyle(Theme.textPrimary)
                     .frame(minHeight: 44)
-                }
-                .padding(.horizontal, 20)
+                    .accessibilityAddTraits(.isHeader)
 
                 GeometryReader { geo in
                     cropArea(side: max(1, min(geo.size.width, geo.size.height) - 32))
-                        .frame(width: geo.size.width, height: geo.size.height)
                 }
 
                 Text("Drag to move. Pinch or use the slider to zoom.")
@@ -94,6 +79,28 @@ struct PhotoCropView: View {
                 }
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.horizontal, 24)
+
+                // At the bottom: clear of the clock and in reach of a thumb.
+                HStack(spacing: 12) {
+                    Button(action: onCancel) {
+                        Text("Cancel")
+                            .font(OcheFont.heading(18))
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .background(RoundedRectangle(cornerRadius: Corner.lg).fill(Theme.surfaceElevated))
+                            .foregroundStyle(Theme.textPrimary)
+                    }
+                    Button {
+                        if let data = render() { onDone(data) }
+                    } label: {
+                        Text("Done")
+                            .font(OcheFont.heading(18))
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .background(RoundedRectangle(cornerRadius: Corner.lg).fill(Theme.accent))
+                            .foregroundStyle(Theme.onAccent)
+                    }
+                }
+                .buttonStyle(SquashButtonStyle())
+                .padding(.horizontal, 20)
                 .padding(.bottom, 16)
             }
             .padding(.top, 8)
@@ -103,33 +110,39 @@ struct PhotoCropView: View {
 
     private func cropArea(side: CGFloat) -> some View {
         let size = CropMath.size(of: image.size, zoom: zoom)
-        return ZStack {
-            Image(uiImage: image)
-                .resizable()
-                .frame(width: size.width * side, height: size.height * side)
-                .offset(x: offset.width * side, y: offset.height * side)
-
+        // The photo is only drawn on top of this empty area, so however far it
+        // is zoomed it cannot grow the layout, cover the buttons or take
+        // their taps.
+        return Color.clear
+            .overlay {
+                Image(uiImage: image)
+                    .resizable()
+                    .frame(width: size.width * side, height: size.height * side)
+                    .offset(x: offset.width * side, y: offset.height * side)
+                    .allowsHitTesting(false)
+            }
             // Everything outside the circle is dimmed.
-            Color.black.opacity(0.65)
-                .mask {
-                    ZStack {
-                        Rectangle()
-                        Circle()
-                            .frame(width: side, height: side)
-                            .blendMode(.destinationOut)
+            .overlay {
+                Color.black.opacity(0.65)
+                    .mask {
+                        ZStack {
+                            Rectangle()
+                            Circle()
+                                .frame(width: side, height: side)
+                                .blendMode(.destinationOut)
+                        }
+                        .compositingGroup()
                     }
-                    .compositingGroup()
-                }
-                .allowsHitTesting(false)
-
-            Circle()
-                .strokeBorder(Theme.accent, lineWidth: 2)
-                .frame(width: side, height: side)
-                .allowsHitTesting(false)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipped()
-        .contentShape(Rectangle())
+                    .allowsHitTesting(false)
+            }
+            .overlay {
+                Circle()
+                    .strokeBorder(Theme.accent, lineWidth: 2)
+                    .frame(width: side, height: side)
+                    .allowsHitTesting(false)
+            }
+            .clipped()
+            .contentShape(Rectangle())
         .gesture(
             DragGesture()
                 .onChanged { value in

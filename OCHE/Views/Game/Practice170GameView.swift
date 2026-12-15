@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 /// 170 Practice (WDA drill): a shared running score starting at 170, players
 /// take turns trying to check it out. Tracks rounds finished per player.
@@ -14,6 +15,8 @@ struct Practice170GameView: View {
     @State private var showSettings = false
     @State private var showGameOver = false
     @State private var finishTotal: Int? = nil
+    @Query private var matches: [MatchRecord]
+    @Query private var profiles: [PlayerProfile]
 
     private let accent = Theme.accent
 
@@ -41,7 +44,11 @@ struct Practice170GameView: View {
                     players: engine.players,
                     winnerIndex: nil,
                     dartLog: engine.dartLog,
-                    extraInfo: { i in "\(engine.roundsFinished(for: i)) finished" },
+                    extraInfo: { i in "\(engine.dartLog.filter { $0.playerIndex == i }.count) darts" },
+                    onUndo: {
+                        engine.undo()
+                        showGameOver = false
+                    },
                     config: config
                 )
             } else {
@@ -51,11 +58,28 @@ struct Practice170GameView: View {
         .tvScoreboard(tvScore)
     }
 
+    private var checkoutRoutes: [CheckoutTable.Suggestion] {
+        let profile = profiles.profile(named: engine.currentPlayer.name)
+        return CheckoutTable.routes(
+            for: engine.sharedScore,
+            dartsLeft: 3 - engine.currentTurnDarts.count,
+            favourites: profile?.favourites ?? [],
+            strong: profile?.throwsStrongRoutes ?? false
+        )
+    }
+
+    /// Darts the team has used, and the fewest it ever took.
+    private var teamLine: String {
+        let best = matches.filter { $0.mode == .practice170 }.compactMap { FinishStats.drillDarts($0.dartLog) }.min()
+        let now = "\(engine.currentPlayer.name) · \(engine.dartLog.count) darts"
+        return best.map { "\(now) · best \($0)" } ?? now
+    }
+
     private var tvScore: TVScore {
         TVScore(
             title: "170 Practice · \(engine.sharedScore) left",
             rows: engine.players.indices.map { i in
-                TVScore.Row(name: engine.players[i].name, value: "\(engine.roundsFinished(for: i))", note: "finished")
+                TVScore.Row(name: engine.players[i].name, value: "\(engine.dartLog.filter { $0.playerIndex == i }.count)", note: "darts")
             },
             active: engine.currentPlayerIndex,
             darts: engine.currentTurnDarts,
@@ -70,7 +94,7 @@ struct Practice170GameView: View {
             VStack(spacing: 12) {
                 GameTopBar(
                     title: "170 Practice",
-                    subtitle: "\(engine.currentPlayer.name)'s turn",
+                    subtitle: teamLine,
                     accent: accent,
                     canUndo: engine.canUndo,
                     onUndo: { engine.undo() },
@@ -97,17 +121,20 @@ struct Practice170GameView: View {
                 }
                 .frame(maxWidth: .infinity)
 
-                if !engine.checkoutSuggestions.isEmpty {
-                    CheckoutSuggestionList(suggestions: engine.checkoutSuggestions, color: Theme.scoreCheckout)
+                let routes = checkoutRoutes
+                if !routes.isEmpty {
+                    CheckoutSuggestionList(suggestions: routes, color: Theme.scoreCheckout)
+                } else if let setup = CheckoutTable.setup(for: engine.sharedScore, dartsLeft: 3 - engine.currentTurnDarts.count) {
+                    CheckoutSetupHint(setup: setup)
                 }
 
                 PlayerGrid(count: engine.players.count) { i in
                     TotalScoreCard(
                         playerName: engine.players[i].name,
-                        total: engine.roundsFinished(for: i),
+                        total: engine.dartLog.filter { $0.playerIndex == i }.count,
                         isActive: i == engine.currentPlayerIndex,
                         accent: accent,
-                        subtitle: "Finished",
+                        subtitle: "Darts",
                         compact: engine.players.count >= PlayerGridLayout.compactThreshold
                     )
                 }
@@ -143,6 +170,7 @@ struct Practice170GameView: View {
             }
         }
         .animation(Motion.settle, value: finishTotal)
+        .callsRequirement("\(engine.currentPlayerIndex).\(engine.current.turnsCompleted[engine.currentPlayerIndex])", remaining: { engine.sharedScore })
     }
 
     // MARK: Visit-total entry
@@ -152,7 +180,9 @@ struct Practice170GameView: View {
         // else equal to the score (169, say) is played out as a bust.
         if total == engine.sharedScore,
            VisitDecomposer.darts(total: total, count: 3, lastMustBeDouble: true) != nil {
-            finishTotal = total
+            // Only ask when more than one number of darts is possible.
+            let options = (1...3).filter { VisitDecomposer.darts(total: total, count: $0, lastMustBeDouble: true) != nil }
+            if options.count == 1 { playVisit(total, dartsUsed: options[0]) } else { finishTotal = total }
         } else {
             playVisit(total)
         }
@@ -165,15 +195,26 @@ struct Practice170GameView: View {
             flashColor = Theme.bust
             HapticManager.shared.bust()
             SoundManager.shared.play(.bust)
+            SpeechCaller.shared.callBust()
         case .checkout:
-            popup = .checkout()
-            flashColor = Theme.scoreCheckout
-            HapticManager.shared.checkout()
-            SoundManager.shared.play(.checkout)
+            finished()
         case .turnComplete, .normal:
             popup = .turnDone(next: engine.currentPlayer.name)
             HapticManager.shared.turnAdvance()
             SoundManager.shared.play(.turnAdvance)
+            SpeechCaller.shared.callVisit(total)
+        }
+    }
+
+    /// The finish ends the game; the end screen follows after a moment.
+    private func finished() {
+        popup = .checkout()
+        flashColor = Theme.scoreCheckout
+        HapticManager.shared.checkout()
+        SoundManager.shared.play(.checkout)
+        SpeechCaller.shared.callGameShot()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            if engine.isSessionOver { showGameOver = true }
         }
     }
 
@@ -186,6 +227,7 @@ struct Practice170GameView: View {
     }
 
     private func handleThrow(_ dart: Dart) {
+        let visit = engine.currentTurnDarts.totalPoints + dart.points
         let outcome = engine.throwDart(dart)
 
         switch outcome {
@@ -194,17 +236,16 @@ struct Practice170GameView: View {
             flashColor = Theme.bust
             HapticManager.shared.bust()
             SoundManager.shared.play(.bust)
+            SpeechCaller.shared.callBust()
 
         case .checkout:
-            popup = .checkout()
-            flashColor = Theme.scoreCheckout
-            HapticManager.shared.checkout()
-            SoundManager.shared.play(.checkout)
+            finished()
 
         case .turnComplete:
             popup = .turnDone(next: engine.currentPlayer.name)
             HapticManager.shared.turnAdvance()
             SoundManager.shared.play(.turnAdvance)
+            SpeechCaller.shared.callVisit(visit)
 
         case .normal:
             if dart.multiplier != .single || dart.isBull {
@@ -220,6 +261,7 @@ struct Practice170GameView: View {
     }
 
     private func endSession() {
+        guard !engine.dartLog.isEmpty else { dismiss(); return }
         engine.endSession()
         showGameOver = true
     }

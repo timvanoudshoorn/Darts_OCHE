@@ -19,6 +19,7 @@ struct X01GameView: View {
     /// Typed-in visit waiting for a follow-up answer (visit-total mode).
     @State private var finishTotal: Int? = nil
     @State private var doublesTotal: Int? = nil
+    @State private var oneEighties = 0
 
     private let accent = Theme.accent
 
@@ -85,7 +86,7 @@ struct X01GameView: View {
             VStack(spacing: 12) {
                 GameTopBar(
                     title: "\(engine.current.startingScore)",
-                    subtitle: engine.hasLegs ? "Leg \(engine.leg + 1) · Double out" : "Double out",
+                    subtitle: engine.hasLegs ? "Leg \(engine.leg + 1) · \(lengthText)" : "Double out",
                     accent: accent,
                     canUndo: engine.canUndo,
                     onUndo: undo,
@@ -106,6 +107,11 @@ struct X01GameView: View {
                 let routes = checkoutRoutes
                 if !routes.isEmpty {
                     CheckoutSuggestionList(suggestions: routes, color: Theme.scoreCheckout)
+                } else if let setup = CheckoutTable.setup(
+                    for: engine.remaining(for: engine.currentPlayerIndex),
+                    dartsLeft: 3 - engine.currentTurnDarts.count
+                ) {
+                    CheckoutSetupHint(setup: setup)
                 }
 
                 if botLevel != nil {
@@ -143,13 +149,18 @@ struct X01GameView: View {
         }
         .popupOverlay($popup, settings: settings)
         .screenFlash($flashColor, settings: settings)
+        .oneEighty(oneEighties)
+        .callsRequirement(
+            "\(engine.leg).\(engine.currentPlayerIndex).\(engine.current.turnsCompleted[engine.currentPlayerIndex])",
+            remaining: { engine.remaining(for: engine.currentPlayerIndex) }
+        )
         .navigationBarBackButtonHidden(true)
         .sheet(isPresented: $showSettings) { SettingsSheet() }
         .sheet(isPresented: $showScorecard) {
             ScorecardSheet(
                 names: engine.players.map(\.name),
                 dartLog: engine.dartLog,
-                startingScore: engine.current.startingScore,
+                startingScores: engine.players.indices.map { engine.current.startScore($0) },
                 currentLeg: engine.leg
             )
         }
@@ -168,7 +179,9 @@ struct X01GameView: View {
                 VisitQuestionCard(
                     title: "At a double?",
                     subtitle: "How many of those darts were thrown at a double?",
-                    options: (0...3).map { .init(value: $0, caption: $0 == 0 ? "none" : ($0 == 1 ? "dart" : "darts")) },
+                    // Not starting on a finish, the first dart was not at a double.
+                    options: (0...(CheckoutTable.isOneDartFinish(engine.remaining(for: engine.currentPlayerIndex)) ? 3 : 2))
+                        .map { .init(value: $0, caption: $0 == 0 ? "none" : ($0 == 1 ? "dart" : "darts")) },
                     accent: accent,
                     onPick: { n in doublesTotal = nil; playVisit(total, doubleDarts: n) },
                     onCancel: { doublesTotal = nil }
@@ -179,13 +192,23 @@ struct X01GameView: View {
         .animation(Motion.settle, value: doublesTotal)
     }
 
-    /// Ways to finish with the darts still in hand, the player's favourite
-    /// double first.
+    private var lengthText: String {
+        let state = engine.current
+        if state.setsToWin > 1 {
+            return "First to \(state.setsToWin) sets of \(state.legsToWin) legs"
+        }
+        return "First to \(state.legsToWin) legs"
+    }
+
+    /// Ways to finish with the darts still in hand; a favourite double counts
+    /// lightly.
     private var checkoutRoutes: [CheckoutTable.Suggestion] {
-        CheckoutTable.routes(
+        let profile = profiles.profile(named: engine.currentPlayer.name)
+        return CheckoutTable.routes(
             for: engine.remaining(for: engine.currentPlayerIndex),
             dartsLeft: 3 - engine.currentTurnDarts.count,
-            favourite: profiles.profile(named: engine.currentPlayer.name)?.favouriteDouble ?? 0
+            favourites: profile?.favourites ?? [],
+            strong: profile?.throwsStrongRoutes ?? false
         )
     }
 
@@ -201,7 +224,9 @@ struct X01GameView: View {
                     note: statusText(for: i, short: !isActive),
                     value: engine.remaining(for: i),
                     isActive: isActive,
-                    isFinish: CheckoutTable.isCheckoutPossible(engine.remaining(for: i))
+                    isFinish: CheckoutTable.isCheckoutPossible(engine.remaining(for: i)),
+                    legs: engine.hasLegs ? engine.legsWon[i] : nil,
+                    sets: engine.current.setsToWin > 1 ? engine.setsWon[i] : nil
                 )
             })
         } else {
@@ -213,7 +238,9 @@ struct X01GameView: View {
                     isActive: i == engine.currentPlayerIndex,
                     accent: accent,
                     subtitle: statusText(for: i, short: compact),
-                    compact: compact
+                    compact: compact,
+                    legs: engine.hasLegs ? engine.legsWon[i] : nil,
+                    sets: engine.current.setsToWin > 1 ? engine.setsWon[i] : nil
                 )
             }
         }
@@ -223,27 +250,25 @@ struct X01GameView: View {
     /// finished visit) and running 3-dart average, e.g. "Last 60 · Avg 45.2".
     /// `short` leaves only the average.
     private func statusText(for index: Int, short: Bool) -> String {
-        let won = engine.hasLegs ? matchScore(for: index, short: true) + " · " : ""
         let stats = MatchStatistics.compute(from: engine.dartLog, playerIndex: index)
-        guard stats.dartsThrown > 0 else { return won + "No darts yet" }
+        guard stats.dartsThrown > 0 else { return "No darts yet" }
         let average = String(format: "Avg %.1f", stats.threeDartAverage)
-        if short { return won + average }
+        if short { return average }
         if index == engine.currentPlayerIndex, turnTotal > 0 {
-            return won + "+\(turnTotal) · \(average)"
+            return "+\(turnTotal) · \(average)"
         }
-        guard let last = lastVisitText(for: index) else { return won + average }
-        return won + "\(last) · \(average)"
+        guard let last = lastVisitText(for: index) else { return average }
+        return "\(last) · \(average)"
     }
 
     /// Where a player stands in a match of several legs: "2 legs", or
     /// "1 set, 2 legs" when sets are played ("S1 L2" on a narrow card).
-    private func matchScore(for index: Int, short: Bool = false) -> String {
+    private func matchScore(for index: Int) -> String {
         let legs = engine.legsWon[index]
         let sets = engine.setsWon[index]
         guard engine.current.setsToWin > 1 else {
             return legs == 1 ? "1 leg" : "\(legs) legs"
         }
-        if short { return "S\(sets) L\(legs)" }
         if engine.isGameOver { return sets == 1 ? "1 set" : "\(sets) sets" }
         return "\(sets == 1 ? "1 set" : "\(sets) sets"), \(legs == 1 ? "1 leg" : "\(legs) legs")"
     }
@@ -321,7 +346,10 @@ struct X01GameView: View {
     private func submitVisit(_ total: Int) {
         switch engine.visitKind(total: total) {
         case .invalid: return
-        case .finish: finishTotal = total
+        case .finish:
+            // Only ask when more than one number of darts is possible.
+            let options = (1...3).filter { VisitDecomposer.darts(total: total, count: $0, lastMustBeDouble: true) != nil }
+            if options.count == 1 { playVisit(total, dartsUsed: options[0]) } else { finishTotal = total }
         case .normal(let askDoubles):
             if askDoubles { doublesTotal = total } else { playVisit(total) }
         case .bust: playVisit(total)
@@ -349,6 +377,7 @@ struct X01GameView: View {
         case .legWon:
             announceLeg(winner: playerName, visit: total)
         case .turnComplete, .normal:
+            if total == 180 { oneEighties += 1 }
             popup = .turnDone(next: engine.currentPlayer.name)
             HapticManager.shared.turnAdvance()
             SoundManager.shared.play(.turnAdvance)
@@ -401,6 +430,7 @@ struct X01GameView: View {
             showGameOverSoon()
 
         case .turnComplete:
+            if visitTotal == 180 { oneEighties += 1 }
             popup = .turnDone(next: engine.currentPlayer.name)
             HapticManager.shared.turnAdvance()
             SoundManager.shared.play(.turnAdvance)

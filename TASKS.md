@@ -129,11 +129,36 @@ especially on a small screen.
 - "New record for ..." on the game over screen.
 - Match list shows every match, per day, with a filter per player.
 - Match detail shows leg headers.
+- Photo crop: Cancel and Done moved to the bottom; a zoomed photo no longer
+  covers them.
+- Coin toss: the players pick heads or tails before the flip.
+- Killer: everyone starts with no lives and collects them on their own number;
+  full lives makes a Killer. A hit takes 1, 2 or 3; being hit down to 0, or
+  while on 0, is out. A Killer match saved by an older build cannot be continued.
 - Visit total entry shows the dartboard again, next to the typed number (the
   old keypad was too tall, so the board hid itself).
 - Backup and restore of players and matches (Settings), without walk-on songs.
 - To add later: a recorded "game shot" call for a leg (the current clip says
-  "and the match").
+  and the match").
+- Change list of 14 Dec (not built, syntax check only):
+  - "Darts at a double?" only when the visit could really have been at one.
+  - Rematch starts a fresh game; 170 drill ends at the checkout and is saved.
+  - Checkout advice rebuilt from six published charts, rated with a throwing
+    model; other routes with two darts in hand, and "set up" advice when
+    there is no finish. Pub routes by default, strong routes from a lifetime
+    average of 65, the bull route always as a second option.
+  - Legs and sets as badges on the score cards; full screen moment for a 180.
+  - Game chooser in categories (Classic, Party, Practice, Tournament). The
+    split is a proposal.
+  - New modes: Barney Challenge, Doubles Practice, Checkout Trainer, and a
+    Daily Challenge that rotates between them and Count-Up.
+  - 170 and 201 start scores; head starts (Handicap) per player.
+  - Stats: fewest darts per start score, 170 drill darts, Progress screen
+    (weeks, doubles, Barney), side by side numbers in Rivals.
+  - More than one favourite double; they only count lightly.
+  - Announcer: "no score", "you require", totals in more modes, original 67.
+  - Check on a device: chooser and setup scrolling, score cards with sets,
+    the new screens, timing of the announcer.
 
 ## Open
 - [ ] Fixed 11pt icon fonts in KillerGameView / NumberPad -> scale with Dynamic Type

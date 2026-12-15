@@ -22,18 +22,25 @@ struct GameRouterView: View {
 
     var body: some View {
         Group {
-            if !introDone, config.resumeID == nil, settings.soundEnabled, settings.walkOnEnabled, !walkOns.isEmpty {
+            if !introDone, config.resumeID == nil, config.rematch == nil, settings.soundEnabled, settings.walkOnEnabled, !walkOns.isEmpty {
                 WalkOnView(entries: walkOns) { introDone = true }
             } else {
                 game.onAppear {
                     introDone = true
-                    if config.resumeID == nil { SpeechCaller.shared.callGameOn() }
+                    // Not over the "You require" of a finish to start on.
+                    if config.resumeID == nil, mode != .checkoutTrainer, mode != .practice170,
+                       !(mode == .standard && config.startingScore <= 170) {
+                        SpeechCaller.shared.callGameOn()
+                    }
                 }
             }
         }
         // A phone on the oche must not lock between visits.
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            SpeechCaller.shared.stop()
+        }
     }
 
     @ViewBuilder
@@ -45,25 +52,44 @@ struct GameRouterView: View {
                 startingScore: config.startingScore,
                 // Alone there is nobody to win legs against.
                 legsToWin: config.players.count > 1 ? config.legsToWin : 1,
-                setsToWin: config.players.count > 1 ? config.setsToWin : 1
+                setsToWin: config.players.count > 1 ? config.setsToWin : 1,
+                handicaps: config.handicaps
             ).resume(config.resumeID))
         case .aroundTheClock:
             AroundClockGameView(config: config, engine: AroundClockEngine(
                 players: config.players,
                 finishOnBull: config.finishOnBull,
                 multipliersCount: config.multipliersCount,
-                reverse: config.reverse
+                reverse: config.reverse,
+                handicaps: config.handicaps
             ).resume(config.resumeID))
         case .cricket:
-            CricketGameView(config: config, engine: CricketEngine(players: config.players, cutThroat: config.cutThroat).resume(config.resumeID))
+            CricketGameView(config: config, engine: CricketEngine(players: config.players, cutThroat: config.cutThroat, handicaps: config.handicaps).resume(config.resumeID))
         case .countUp:
-            CountUpGameView(config: config, engine: CountUpEngine(players: config.players, totalRounds: config.totalRounds).resume(config.resumeID))
+            CountUpGameView(config: config, engine: CountUpEngine(players: config.players, totalRounds: config.totalRounds, handicaps: config.handicaps).resume(config.resumeID))
         case .killer:
-            KillerGameView(config: config, engine: KillerEngine(players: config.players, startingLives: config.startingLives).resume(config.resumeID))
+            KillerGameView(config: config, engine: KillerEngine(players: config.players, startingLives: config.startingLives, handicaps: config.handicaps).resume(config.resumeID))
         case .halveIt:
-            HalveItGameView(config: config, engine: HalveItEngine(players: config.players).resume(config.resumeID))
+            HalveItGameView(config: config, engine: HalveItEngine(players: config.players, handicaps: config.handicaps).resume(config.resumeID))
         case .practice170:
             Practice170GameView(config: config, engine: Practice170Engine(players: config.players))
+        case .barney:
+            BarneyGameView(config: config, engine: BarneyEngine(players: config.players, handicaps: config.handicaps).resume(config.resumeID))
+        case .doubles:
+            DoublesGameView(config: config, engine: DoublesEngine(
+                players: config.players,
+                target: config.doubleTarget,
+                turnLimit: config.dailyKey == nil ? nil : config.totalRounds
+            ).resume(config.resumeID))
+        case .checkoutTrainer:
+            TrainerGameView(config: config, engine: TrainerEngine(
+                players: config.players,
+                finishes: TrainerEngine.finishes(
+                    count: config.totalRounds,
+                    maxFinish: config.maxFinish,
+                    seed: config.dailyKey == nil ? nil : DailyChallenge.on(Date()).seed
+                )
+            ).resume(config.resumeID))
         }
     }
 }

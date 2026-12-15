@@ -16,7 +16,7 @@ enum StartMethod: String, Codable, Hashable, CaseIterable {
     var explanation: String {
         switch self {
         case .bullOff: return "Everyone throws one dart at the bull. Closest starts."
-        case .coinToss: return "Flip a coin: heads or tails starts."
+        case .coinToss: return "Pick heads or tails, then flip the coin."
         case .random: return "The app picks who starts."
         case .inOrder: return "Drag the players above into the order you want."
         }
@@ -34,7 +34,7 @@ enum StartMethod: String, Codable, Hashable, CaseIterable {
     /// The choices that make sense for this match. Empty when there is nothing
     /// to decide: playing alone, or the 170 drill where nobody wins.
     static func options(mode: GameMode, players: Int, hasBot: Bool) -> [StartMethod] {
-        guard players > 1, mode != .practice170 else { return [] }
+        guard players > 1, !mode.isPractice else { return [] }
         return allCases.filter { method in
             switch method {
             case .bullOff: return !hasBot        // the computer cannot tap the board

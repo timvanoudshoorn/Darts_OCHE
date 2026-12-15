@@ -12,6 +12,8 @@ struct PickStarterView: View {
     @State private var winner: Int? = nil
     @State private var coinAngle: Double = 0
     @State private var flipping = false
+    /// Who called heads; the other player is tails. Chosen before the flip.
+    @State private var headsPlayer: Int? = nil
     /// The name lit up while the random draw runs.
     @State private var highlight = 0
 
@@ -44,8 +46,8 @@ struct PickStarterView: View {
                     bigButton("START MATCH") { start(with: winner) }
                 } else if isCoin {
                     bigButton("FLIP THE COIN", action: flip)
-                        .disabled(flipping)
-                        .opacity(flipping ? 0.5 : 1)
+                        .disabled(flipping || headsPlayer == nil)
+                        .opacity(flipping || headsPlayer == nil ? 0.5 : 1)
                 } else {
                     // Keeps the layout still while the names are cycling.
                     bigButton("START MATCH") {}.hidden()
@@ -59,32 +61,54 @@ struct PickStarterView: View {
     // MARK: Coin
 
     private var coinToss: some View {
-        VStack(spacing: 28) {
-            Coin(angle: coinAngle, heads: players[0].name, tails: players[1].name)
-            HStack {
-                side("HEADS", players[0].name)
-                side("TAILS", players[1].name)
+        VStack(spacing: 24) {
+            Coin(
+                angle: coinAngle,
+                heads: headsPlayer.map { players[$0].name },
+                tails: headsPlayer.map { players[1 - $0].name }
+            )
+            Text(headsPlayer == nil ? "Who takes heads?" : "Tap a name to swap sides")
+                .font(OcheFont.body(15))
+                .foregroundStyle(Theme.textSecondary)
+                .opacity(flipping ? 0 : 1)
+            HStack(spacing: 12) {
+                side(0)
+                side(1)
             }
         }
     }
 
-    private func side(_ label: String, _ name: String) -> some View {
-        VStack(spacing: 2) {
-            Text(label)
-                .font(OcheFont.label(13))
-                .foregroundStyle(Theme.textTertiary)
-            Text(name)
-                .font(OcheFont.heading(20))
-                .foregroundStyle(Theme.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+    /// One player, with the side of the coin they have once that is chosen.
+    private func side(_ index: Int) -> some View {
+        let chosen = headsPlayer != nil
+        let isHeads = headsPlayer == index
+        return Button {
+            // Tapping the player who already has heads hands it to the other.
+            headsPlayer = isHeads ? 1 - index : index
+        } label: {
+            VStack(spacing: 2) {
+                Text(players[index].name)
+                    .font(OcheFont.heading(20))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Text(chosen ? (isHeads ? "HEADS" : "TAILS") : "TAP FOR HEADS")
+                    .font(OcheFont.label(13))
+                    .foregroundStyle(chosen ? Theme.accent : Theme.textTertiary)
+            }
+            .padding(.horizontal, Spacing.sm)
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .background(RoundedRectangle(cornerRadius: Corner.lg).fill(Theme.surface))
+            .overlay(RoundedRectangle(cornerRadius: Corner.lg).strokeBorder(isHeads ? Theme.accent : Theme.stroke, lineWidth: isHeads ? 2 : 1))
         }
-        .frame(maxWidth: .infinity)
+        .buttonStyle(SquashButtonStyle())
+        // Sides are fixed once the coin is in the air.
+        .disabled(flipping)
         .accessibilityElement(children: .combine)
     }
 
     private func flip() {
-        guard !flipping else { return }
+        guard !flipping, let heads = headsPlayer else { return }
         flipping = true
         let result = Int.random(in: 0...1)
         let seconds = reduceMotion ? 0 : 1.8
@@ -96,7 +120,8 @@ struct PickStarterView: View {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
             HapticManager.shared.dartThrown()
-            winner = result
+            // The coin landed on a side; the start goes to whoever called it.
+            winner = result == 0 ? heads : 1 - heads
         }
     }
 
@@ -165,8 +190,9 @@ struct PickStarterView: View {
 /// halfway through every turn.
 private struct Coin: View, Animatable {
     var angle: Double
-    let heads: String
-    let tails: String
+    /// `nil` until the players have picked their sides.
+    let heads: String?
+    let tails: String?
 
     var animatableData: Double {
         get { angle }
@@ -179,7 +205,14 @@ private struct Coin: View, Animatable {
             Circle().fill(Theme.surfaceElevated)
             Circle().strokeBorder(Theme.accent, lineWidth: 6)
             VStack(spacing: 6) {
-                PlayerAvatar(name: showingHeads ? heads : tails, size: 84)
+                if let name = showingHeads ? heads : tails {
+                    PlayerAvatar(name: name, size: 84)
+                } else {
+                    Text("?")
+                        .font(OcheFont.scoreDisplay(72))
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(height: 84)
+                }
                 Text(showingHeads ? "HEADS" : "TAILS")
                     .font(OcheFont.heading(18))
                     .foregroundStyle(Theme.accent)

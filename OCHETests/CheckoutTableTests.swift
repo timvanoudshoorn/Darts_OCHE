@@ -13,7 +13,10 @@ final class CheckoutTableTests: XCTestCase {
     }
 
     func testOneDartFinishes() {
-        XCTAssertEqual(CheckoutTable.suggestion(for: 50)?.labels, ["D Bull"])
+        // With three darts 50 is taken out via 32, the bull shown beside it.
+        XCTAssertEqual(CheckoutTable.suggestion(for: 50)?.labels, ["S18", "D16"])
+        XCTAssertEqual(CheckoutTable.routes(for: 50).map(\.labels), [["S18", "D16"], ["D Bull"]])
+        XCTAssertEqual(CheckoutTable.routes(for: 50, dartsLeft: 1).first?.labels, ["D Bull"])
         XCTAssertEqual(CheckoutTable.suggestion(for: 40)?.labels, ["D20"])
         XCTAssertEqual(CheckoutTable.suggestion(for: 32)?.labels, ["D16"])
         XCTAssertEqual(CheckoutTable.suggestion(for: 2)?.labels, ["D1"])
@@ -22,7 +25,46 @@ final class CheckoutTableTests: XCTestCase {
     func testTwoAndThreeDartFinishes() {
         XCTAssertEqual(CheckoutTable.suggestion(for: 3)?.labels, ["S1", "D1"])
         XCTAssertEqual(CheckoutTable.suggestion(for: 36)?.labels, ["D18"])
-        XCTAssertEqual(CheckoutTable.suggestion(for: 60)?.labels, ["T18", "D3"])
+        XCTAssertEqual(CheckoutTable.suggestion(for: 60)?.labels, ["S20", "D20"])
+    }
+
+    func testRoutesChangeWithTheDartsInHand() {
+        XCTAssertEqual(CheckoutTable.routes(for: 82, dartsLeft: 3).map(\.labels), [["T14", "D20"], ["D Bull", "D16"]])
+        XCTAssertEqual(CheckoutTable.routes(for: 82, dartsLeft: 2).first?.labels, ["T14", "D20"])
+        XCTAssertEqual(CheckoutTable.routes(for: 104, dartsLeft: 2).first?.labels, ["T18", "D Bull"])
+    }
+
+    func testStrongPlayersGoViaTheBullFirst() {
+        XCTAssertEqual(CheckoutTable.routes(for: 82, strong: true).map(\.labels), [["D Bull", "D16"], ["T14", "D20"]])
+    }
+
+    func testStandardRoutesNeverSetUpOnTheBull() {
+        for remaining in 2...170 {
+            guard let labels = CheckoutTable.suggestion(for: remaining)?.labels else { continue }
+            XCTAssertFalse(labels.dropLast().contains { $0.hasSuffix("Bull") }, "\(remaining): \(labels)")
+        }
+    }
+
+    func testSetupLeavesAGoodNumber() {
+        XCTAssertEqual(CheckoutTable.setup(for: 60, dartsLeft: 1), CheckoutTable.Setup(label: "S20", leaves: 40))
+        XCTAssertNil(CheckoutTable.setup(for: 40, dartsLeft: 1))
+        // Wherever there is no finish there is advice, and it never busts.
+        for remaining in 3...170 {
+            for darts in 1...2 where CheckoutTable.routes(for: remaining, dartsLeft: darts).isEmpty {
+                let setup = CheckoutTable.setup(for: remaining, dartsLeft: darts)
+                XCTAssertNotNil(setup, "\(remaining) with \(darts)")
+                XCTAssertGreaterThan(setup?.leaves ?? 0, 1)
+            }
+        }
+    }
+
+    func testEveryTwoDartRouteAddsUp() {
+        let values = makeDartPointMap()
+        for remaining in 2...170 {
+            guard let route = CheckoutTable.routes(for: remaining, dartsLeft: 2).first else { continue }
+            XCTAssertTrue(route.dartCount <= 2)
+            XCTAssertEqual(route.labels.reduce(0) { $0 + (values[$1] ?? 0) }, remaining, "\(remaining)")
+        }
     }
 
     func testBogeyNumbersHaveNoFinish() {
