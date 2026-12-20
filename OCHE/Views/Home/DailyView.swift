@@ -53,9 +53,15 @@ struct DailyView: View {
     private var page: some View {
         VStack(spacing: 14) {
             VStack(spacing: 8) {
+                Text(Date().formatted(.dateTime.weekday(.wide).day().month(.wide)).uppercased())
+                    .font(OcheFont.label(12))
+                    .tracking(1)
+                    .foregroundStyle(Theme.textTertiary)
                 Image(systemName: challenge.mode.icon)
-                    .symbolFont(34, weight: .bold)
-                    .foregroundStyle(Theme.accent)
+                    .symbolFont(30, weight: .bold)
+                    .foregroundStyle(challenge.mode.accentColor)
+                    .frame(width: 64, height: 64)
+                    .background(Circle().fill(challenge.mode.accentColor.opacity(0.16)))
                 Text(challenge.mode.title.uppercased())
                     .font(OcheFont.heading(28))
                     .multilineTextAlignment(.center)
@@ -65,8 +71,12 @@ struct DailyView: View {
                     .multilineTextAlignment(.center)
                 if streak > 0 {
                     Label(streak == 1 ? "1 day in a row" : "\(streak) days in a row", systemImage: "flame.fill")
-                        .font(OcheFont.bodyBold(15))
+                        .font(OcheFont.bodyBold(14))
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 32)
+                        .background(Capsule().fill(Theme.accent.opacity(0.16)))
                         .foregroundStyle(Theme.accent)
+                        .padding(.top, 2)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -84,6 +94,10 @@ struct DailyView: View {
                 } else {
                     ForEach(Array(leaders.enumerated()), id: \.offset) { index, entry in
                         HStack(spacing: 10) {
+                            Text("\(index + 1)")
+                                .font(OcheFont.heading(18))
+                                .foregroundStyle(index == 0 ? Theme.accent : Theme.textTertiary)
+                                .frame(width: 22)
                             PlayerAvatar(name: entry.name, size: 30)
                             Text(entry.name)
                                 .font(OcheFont.bodyBold(16))

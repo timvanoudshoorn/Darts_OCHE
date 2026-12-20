@@ -79,11 +79,16 @@ struct DoublesGameView: View {
                             .foregroundStyle(accent)
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
+                        Text(liveRate)
+                            .font(OcheFont.bodyBold(15))
+                            .foregroundStyle(Theme.textSecondary)
+                            .contentTransition(.numericText())
                         // The daily challenge is on a fixed double.
                         if config.dailyKey == nil {
                             Label("CHANGE DOUBLE", systemImage: "arrow.left.arrow.right")
-                                .font(OcheFont.label(12))
-                                .foregroundStyle(Theme.textSecondary)
+                                .font(OcheFont.label(11))
+                                .foregroundStyle(Theme.textTertiary)
+                                .padding(.top, 2)
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: 110)
@@ -136,6 +141,15 @@ struct DoublesGameView: View {
             targetPicker
                 .presentationDetents([.medium])
         }
+    }
+
+    /// How the current player is doing on this double, right on the card.
+    private var liveRate: String {
+        let p = engine.currentPlayerIndex
+        let tries = engine.dartLog.filter { $0.playerIndex == p && $0.target == engine.target }
+        guard !tries.isEmpty else { return "No darts yet" }
+        let hits = tries.filter(\.isCheckoutHit).count
+        return "\(hits) of \(tries.count) · \(Int((Double(hits) / Double(tries.count) * 100).rounded()))%"
     }
 
     private var subtitle: String {

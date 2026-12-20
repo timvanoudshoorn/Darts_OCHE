@@ -157,13 +157,13 @@ struct KillerGameView: View {
         let ownNumber = engine.assignedNumber(for: engine.currentPlayerIndex) ?? 0
         return VStack(spacing: 8) {
             HStack(spacing: 8) {
-                HitMissButton(title: "HIT", subtitle: "+1 life", systemImage: "checkmark", tint: Theme.green, height: 72) {
+                HitMissButton(title: "SINGLE", subtitle: "+1 life", tint: Theme.green, height: 72) {
                     handleThrow(Dart(value: ownNumber, multiplier: .single))
                 }
-                HitMissButton(title: "D", subtitle: "+2", tint: Theme.double, height: 72) {
+                HitMissButton(title: "DOUBLE", subtitle: "+2 lives", tint: Theme.double, height: 72) {
                     handleThrow(Dart(value: ownNumber, multiplier: .double))
                 }
-                HitMissButton(title: "T", subtitle: "+3", tint: Theme.triple, height: 72) {
+                HitMissButton(title: "TRIPLE", subtitle: "+3 lives", tint: Theme.triple, height: 72) {
                     handleThrow(Dart(value: ownNumber, multiplier: .triple))
                 }
             }
@@ -174,18 +174,28 @@ struct KillerGameView: View {
         }
     }
 
-    /// Hunting pad for a Killer: pick single, double or triple, then tap who
-    /// was hit. A rival without lives goes out on any hit.
+    /// Hunting pad for a Killer: pick single, double or triple (big buttons,
+    /// like when collecting lives), then tap who was hit. A rival without
+    /// lives goes out on any hit.
     private var killerLivePad: some View {
         let p = engine.currentPlayerIndex
         let rivals = engine.players.indices.filter { $0 != p && !engine.isOut($0) }
         return VStack(spacing: 8) {
-            Picker("Multiplier", selection: $multiplier) {
-                Text("Single -1").tag(Multiplier.single)
-                Text("Double -2").tag(Multiplier.double)
-                Text("Triple -3").tag(Multiplier.triple)
+            HStack(spacing: 8) {
+                ForEach([Multiplier.single, .double, .triple], id: \.self) { m in
+                    let lives = m.rawValue
+                    HitMissButton(
+                        title: m == .single ? "SINGLE" : (m == .double ? "DOUBLE" : "TRIPLE"),
+                        subtitle: lives == 1 ? "-1 life" : "-\(lives) lives",
+                        tint: m == .single ? Theme.green : Theme.color(for: m),
+                        filled: multiplier == m,
+                        height: 72
+                    ) {
+                        multiplier = m
+                    }
+                    .accessibilityAddTraits(multiplier == m ? .isSelected : [])
+                }
             }
-            .pickerStyle(.segmented)
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 ForEach(rivals, id: \.self) { i in
@@ -195,7 +205,7 @@ struct KillerGameView: View {
                             subtitle: "HIT #\(n)",
                             systemImage: "scope",
                             tint: Theme.bust,
-                            height: 64
+                            height: 56
                         ) {
                             handleThrow(Dart(value: n, multiplier: multiplier))
                             multiplier = .single
@@ -204,7 +214,7 @@ struct KillerGameView: View {
                 }
             }
 
-            HitMissButton(title: "MISS", tint: Theme.textSecondary, filled: false, height: 56) {
+            HitMissButton(title: "MISS", tint: Theme.textSecondary, filled: false, height: 48) {
                 handleThrow(Dart.miss)
                 multiplier = .single
             }

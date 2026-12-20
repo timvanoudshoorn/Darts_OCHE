@@ -70,6 +70,24 @@ struct TrainerGameView: View {
         advice(engine.remaining, dartsLeft: 3 - engine.currentTurnDarts.count)
     }
 
+    /// One dot per finish: green taken out, red missed, outlined where you are.
+    private var progressDots: some View {
+        let p = engine.currentPlayerIndex
+        return HStack(spacing: 8) {
+            ForEach(engine.finishes.indices, id: \.self) { round in
+                let hit = engine.dartLog.contains { $0.playerIndex == p && $0.turnIndex == round && $0.isCheckoutHit }
+                let played = round < engine.currentRound
+                Circle()
+                    .fill(played ? (hit ? Theme.green : Theme.bust) : Color.clear)
+                    .overlay(Circle().strokeBorder(round == engine.currentRound ? accent : Theme.stroke, lineWidth: round == engine.currentRound ? 2.5 : 1.5))
+                    .frame(width: 14, height: 14)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Finish \(engine.currentRound + 1) of \(engine.finishes.count)")
+    }
+
     private func advice(_ remaining: Int, dartsLeft: Int) -> [CheckoutTable.Suggestion] {
         let profile = profiles.profile(named: engine.currentPlayer.name)
         return CheckoutTable.routes(
@@ -94,6 +112,8 @@ struct TrainerGameView: View {
                     onSettings: { showSettings = true },
                     onQuit: { dismiss() }
                 )
+
+                progressDots
 
                 Text("\(engine.remaining)")
                     .font(OcheFont.scoreDisplay(84))

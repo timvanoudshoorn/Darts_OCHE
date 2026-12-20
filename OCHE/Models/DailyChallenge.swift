@@ -9,11 +9,30 @@ struct DailyChallenge: Hashable, Codable {
     var seed: UInt64
     var rules: String
 
-    static func on(_ date: Date, calendar: Calendar = .current) -> DailyChallenge {
+    /// "2026-12-15".
+    static func key(for date: Date, calendar: Calendar = .current) -> String {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
-        let key = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    /// Days since 1 January 2026; the seed of everything that changes daily.
+    static func dayNumber(of date: Date, calendar: Calendar = .current) -> Int {
         let start = calendar.date(from: DateComponents(year: 2026, month: 1, day: 1)) ?? date
-        let day = max(0, calendar.dateComponents([.day], from: start, to: calendar.startOfDay(for: date)).day ?? 0)
+        return max(0, calendar.dateComponents([.day], from: start, to: calendar.startOfDay(for: date)).day ?? 0)
+    }
+
+    /// The scores that earn bronze, silver and gold in this game.
+    var tiers: [Int] {
+        switch mode {
+        case .checkoutTrainer, .doubles: return [1, 3, 5]
+        case .barney: return [5, 10, 16]
+        default: return [90, 140, 200]
+        }
+    }
+
+    static func on(_ date: Date, calendar: Calendar = .current) -> DailyChallenge {
+        let key = Self.key(for: date, calendar: calendar)
+        let day = Self.dayNumber(of: date, calendar: calendar)
         let seed = UInt64(day)
 
         switch day % 4 {

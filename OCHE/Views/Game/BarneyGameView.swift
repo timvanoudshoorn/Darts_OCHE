@@ -80,18 +80,13 @@ struct BarneyGameView: View {
                     onQuit: { dismiss() }
                 )
 
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text("ROUND \(min(engine.currentRound + 1, BarneyState.targets.count)) OF \(BarneyState.targets.count) · THROW AT")
-                        .font(OcheFont.label(13))
-                        .foregroundStyle(Theme.textSecondary)
-                    Text(targetName)
-                        .font(OcheFont.scoreDisplay(56))
-                        .foregroundStyle(accent)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .combine)
+                roundStrip
+
+                Text("THROW AT \(targetName)")
+                    .font(OcheFont.label(13))
+                    .tracking(1)
+                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityHidden(true)
 
                 TotalScoreboard(
                     names: engine.players.map(\.name),
@@ -112,6 +107,30 @@ struct BarneyGameView: View {
         .screenFlash($flashColor, settings: settings)
         .navigationBarBackButtonHidden(true)
         .sheet(isPresented: $showSettings) { SettingsSheet() }
+    }
+
+    /// All seven rounds in one row: done ones dimmed, the current one lit.
+    private var roundStrip: some View {
+        HStack(spacing: 6) {
+            ForEach(Array(BarneyState.targets.enumerated()), id: \.offset) { index, target in
+                let current = index == engine.currentRound
+                let done = index < engine.currentRound
+                Text(target == 25 ? "B" : "\(target)")
+                    .font(current ? OcheFont.heading(26) : OcheFont.bodyBold(15))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .frame(maxWidth: .infinity, minHeight: current ? 52 : 40)
+                    .background(
+                        RoundedRectangle(cornerRadius: Corner.md)
+                            .fill(current ? accent : Theme.surface)
+                    )
+                    .foregroundStyle(current ? Theme.onAccent : (done ? Theme.textTertiary : Theme.textSecondary))
+                    .opacity(done ? 0.7 : 1)
+            }
+        }
+        .animation(Motion.settle, value: engine.currentRound)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Round \(min(engine.currentRound + 1, BarneyState.targets.count)) of \(BarneyState.targets.count), throw at \(targetName)")
     }
 
     private var pad: some View {

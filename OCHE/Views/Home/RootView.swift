@@ -42,6 +42,14 @@ struct RootView: View {
         .tint(Theme.textPrimary)
         .environmentObject(router)
         .preferredColorScheme(.dark)
+        #if DEBUG
+        .onAppear {
+            if let name = UserDefaults.standard.string(forKey: "screenshotRoute"),
+               let route = ScreenshotRoute.route(named: name) {
+                router.path.append(route)
+            }
+        }
+        #endif
     }
 }
 
