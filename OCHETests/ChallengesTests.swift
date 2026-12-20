@@ -73,8 +73,8 @@ final class ChallengesTests: XCTestCase {
 
     func testTheDailyGameOnlyCountsWhenPlayedFromTheDailyScreen() {
         let game = Challenges.daily(on: date(20), calendar: calendar)[0]
-        let ordinary = match([], mode: game.mode, on: date(20))
-        let fromDaily = match([], mode: game.mode, daily: true, on: date(20))
+        let ordinary = match([], mode: game.mode ?? .countUp, on: date(20))
+        let fromDaily = match([], mode: game.mode ?? .countUp, daily: true, on: date(20))
         XCTAssertEqual(game.progress(in: [ordinary]).value, 0)
         XCTAssertEqual(game.progress(in: [fromDaily]).value, 0)   // played, but scored nothing
         XCTAssertEqual(game.targets.count, 3)
