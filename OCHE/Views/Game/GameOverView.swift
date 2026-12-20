@@ -124,6 +124,15 @@ struct GameOverView: View {
                     .minimumScaleFactor(0.7)
             }
 
+            if let line = challengeLine {
+                Label(line, systemImage: "flag.checkered")
+                    .font(OcheFont.bodyBold(14))
+                    .foregroundStyle(Theme.accent)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                    .multilineTextAlignment(.center)
+            }
+
             if players.count > 1 {
                 playerTabs
             }
@@ -323,6 +332,21 @@ struct GameOverView: View {
         let rivalry = Rivalry.between(a, b, results: matches.map(\.rivalryResult))
         guard rivalry.played > 1 else { return nil }
         return "All-time: \(a) \(rivalry.winsA) – \(rivalry.winsB) \(b)"
+    }
+
+    /// "Tim: Treble Trouble, +15 XP": the daily and weekly challenges this
+    /// match moved forward.
+    private var challengeLine: String? {
+        guard saved else { return nil }
+        let names = players
+            .filter { $0.botLevel == nil && !PlayerName.isPlaceholder($0.name) }
+            .map(\.name)
+        let gains = Challenges.gains(for: names, records: matches, newMatch: savedRecord?.id)
+        guard !gains.isEmpty else { return nil }
+        return gains.prefix(2).map { gain in
+            let what = gain.titles.isEmpty ? "challenge bonus" : gain.titles.prefix(2).joined(separator: ", ")
+            return "\(gain.player): \(what) +\(gain.xp) XP"
+        }.joined(separator: " · ")
     }
 
     /// "New record for Tim: highest checkout 96".

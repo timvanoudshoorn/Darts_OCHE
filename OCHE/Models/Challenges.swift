@@ -55,20 +55,20 @@ struct ChallengeMatch {
     var seat: Int
     var log: [DartLogEntry]
     var mine: [DartLogEntry]
+}
 
+extension ChallengeMatch {
     init?(record: MatchRecord, playerKey: String) {
         guard let seat = record.playerNames.firstIndex(where: { PlayerName.key($0) == playerKey }) else { return nil }
         let log = record.dartLog
         let botKey = PlayerName.key(DartBot.name)
         let people = record.playerNames.filter { PlayerName.key($0) != botKey }.count
-        self.date = record.date
-        self.mode = record.mode
-        self.versus = people > 1
-        self.won = record.playerNames.count > 1 && record.winnerIndex == seat
-        self.isDaily = record.dailyKey != nil
-        self.seat = seat
-        self.log = log
-        self.mine = log.filter { $0.playerIndex == seat }
+        self.init(
+            date: record.date, mode: record.mode, versus: people > 1,
+            won: record.playerNames.count > 1 && record.winnerIndex == seat,
+            isDaily: record.dailyKey != nil, seat: seat, log: log,
+            mine: log.filter { $0.playerIndex == seat }
+        )
     }
 }
 
@@ -183,16 +183,15 @@ enum Challenges {
         let day = DailyChallenge.dayNumber(of: date, calendar: calendar)
         let key = DailyChallenge.key(for: date, calendar: calendar)
         let game = DailyChallenge.on(date, calendar: calendar)
-        var generator = ShuffleGenerator(seed: UInt64(day) &* 7919 &+ 11)
 
         let featured = Challenge(
             id: "d-\(key)-game", period: .daily, title: "Daily Game", detail: game.rules,
             icon: game.mode.icon, metric: .bestScore, mode: game.mode, featured: true,
             targets: game.tiers, rewards: [15, 15, 20]
         )
-        var solo = soloDaily.shuffled(using: &generator)[0]
+        var solo = pick(soloDaily, step: day, salt: 11)
         solo.id = "d-\(key)-solo"
-        var versus = versusDaily.shuffled(using: &generator)[0]
+        var versus = pick(versusDaily, step: day, salt: 23)
         versus.id = "d-\(key)-versus"
         return [featured, solo, versus]
     }
@@ -203,18 +202,25 @@ enum Challenges {
         let start = weekStart(of: date, calendar: calendar)
         let week = DailyChallenge.dayNumber(of: start, calendar: calendar) / 7
         let key = DailyChallenge.key(for: start, calendar: calendar)
-        var generator = ShuffleGenerator(seed: UInt64(week) &* 104_729 &+ 3)
 
         var picks = [
-            soloWeekly.shuffled(using: &generator)[0],
-            versusWeekly.shuffled(using: &generator)[0],
-            varietyWeekly.shuffled(using: &generator)[0]
+            pick(soloWeekly, step: week, salt: 3),
+            pick(versusWeekly, step: week, salt: 5),
+            pick(varietyWeekly, step: week, salt: 7)
         ]
         for i in picks.indices {
             picks[i].id = "w-\(key)-\(i)"
             picks[i].period = .weekly
         }
         return picks
+    }
+
+    /// The pool is dealt in a shuffled order, one challenge per day (or week),
+    /// so nothing comes back before the whole pool has been through.
+    private static func pick(_ pool: [Challenge], step: Int, salt: UInt64) -> Challenge {
+        let round = step / pool.count
+        var generator = ShuffleGenerator(seed: UInt64(round) &* 7919 &+ salt)
+        return pool.shuffled(using: &generator)[step % pool.count]
     }
 
     private static func quest(

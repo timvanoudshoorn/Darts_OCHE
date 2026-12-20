@@ -3,6 +3,25 @@
 Newest first. Swift edits cannot be built on the Windows dev machine: every item
 marked (unbuilt) must be built and tested on a Mac (Cmd+U) before release.
 
+## Daily and weekly challenges (2026-12-20), unbuilt
+- Challenges screen (was Daily screen): per player an XP bar and rank (Pub Player
+  to World Champion), tabs Today / This week.
+- Today: the daily game with bronze/silver/gold score tiers (15+15+20 XP), one
+  quest alone and one against a friend (new ones each day, no repeats until the
+  pool has been through), +20 XP for clearing all three.
+- Week: a big solo quest, a big versus quest and a variety quest, +60 XP and a
+  trophy for clearing all three.
+- Nothing is stored: asked challenges follow from the date, progress and XP are
+  worked out from saved matches (`Models/Challenges.swift`), so undo, delete
+  and backup stay right. Changing the quest pools changes past XP.
+- Game over shows "Tim: Treble Trouble +15 XP" for what the match moved forward.
+- "Versus" = two or more people (the computer does not count).
+- Tests: `OCHETests/ChallengesTests.swift`. Logic type-checked and run on
+  Windows with stubs; SwiftUI parts only syntax-checked.
+- To tune on the phone: tier scores of the daily game (`DailyChallenge.tiers`),
+  quest targets, XP amounts, rank thresholds (`ChallengeRank.ranks`).
+- Ideas for later: unlockable cosmetics for ranks, streak bonus XP.
+
 ## Paused: full app review (2026-12-10), resume here
 Request: review the whole app (logic, user security/privacy, everything) and
 improve it. All changes below are local only: NOT committed, NOT pushed.

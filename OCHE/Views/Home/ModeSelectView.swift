@@ -70,11 +70,13 @@ struct ModeSelectView: View {
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(Theme.onAccent.opacity(0.14)))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("DAILY CHALLENGE")
+                    Text("DAILY & WEEKLY CHALLENGES")
                         .font(OcheFont.label(12))
                         .tracking(1)
                         .opacity(0.75)
-                    Text(challenge.mode.title)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text("Today: \(challenge.mode.title)")
                         .font(OcheFont.heading(22))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -88,7 +90,7 @@ struct ModeSelectView: View {
             .frame(minHeight: 76)
             .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.accent))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Daily challenge: \(challenge.mode.title)")
+            .accessibilityLabel("Daily and weekly challenges. Today's game: \(challenge.mode.title)")
         }
         .buttonStyle(SquashButtonStyle())
     }
