@@ -40,6 +40,13 @@ final class SpeechCaller {
 
     func callGameOn() { play("call_gameon") }
 
+    /// "Game shot, and the second leg": `number` is how many legs the winner
+    /// now has. Past the recorded ordinals it is just "the leg".
+    func callLegWon(number: Int) { play((1...4).contains(number) ? "game_shot_leg_\(number)" : "game_shot_leg") }
+
+    /// "Game shot, and the second set", the same way.
+    func callSetWon(number: Int) { play((1...4).contains(number) ? "game_shot_set_\(number)" : "game_shot_set") }
+
     /// Cuts off anything still being said.
     func stop() {
         players.forEach { $0.stop() }

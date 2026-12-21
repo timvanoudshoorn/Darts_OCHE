@@ -115,17 +115,32 @@ struct BarneyGameView: View {
             ForEach(Array(BarneyState.targets.enumerated()), id: \.offset) { index, target in
                 let current = index == engine.currentRound
                 let done = index < engine.currentRound
-                Text(target == 25 ? "B" : "\(target)")
-                    .font(current ? OcheFont.heading(26) : OcheFont.bodyBold(15))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .frame(maxWidth: .infinity, minHeight: current ? 52 : 40)
-                    .background(
-                        RoundedRectangle(cornerRadius: Corner.md)
-                            .fill(current ? accent : Theme.surface)
-                    )
-                    .foregroundStyle(current ? Theme.onAccent : (done ? Theme.textTertiary : Theme.textSecondary))
-                    .opacity(done ? 0.7 : 1)
+                ZStack {
+                    if done {
+                        Image(systemName: "checkmark")
+                            .symbolFont(14, weight: .bold)
+                    } else {
+                        Text(target == 25 ? "B" : "\(target)")
+                            .font(current ? OcheFont.heading(28) : OcheFont.bodyBold(15))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: current ? 56 : 40)
+                .background(
+                    RoundedRectangle(cornerRadius: Corner.md, style: .continuous)
+                        .fill(current
+                              ? AnyShapeStyle(LinearGradient(colors: [accent, accent.opacity(0.78)], startPoint: .top, endPoint: .bottom))
+                              : AnyShapeStyle(done ? accent.opacity(0.12) : Theme.surface))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: Corner.md, style: .continuous)
+                        .strokeBorder(current ? Color.white.opacity(0.35) : Color.clear, lineWidth: 1)
+                        .padding(1)
+                )
+                .shadow(color: current ? accent.opacity(0.45) : .clear, radius: 12, y: 3)
+                .foregroundStyle(current ? Theme.onAccent : (done ? accent.opacity(0.8) : Theme.textSecondary))
+                .zIndex(current ? 1 : 0)
             }
         }
         .animation(Motion.settle, value: engine.currentRound)

@@ -274,13 +274,19 @@ struct X01GameView: View {
     }
 
     /// A leg went to someone, but the match is not over.
-    private func announceLeg(winner: String, visit: Int) {
+    private func announceLeg(winner: String, winnerIndex: Int, visit: Int) {
         popup = PopupEvent(title: "Leg!", subtitle: "\(winner) takes it", icon: "flag.checkered", kind: .checkout, color: Theme.scoreCheckout)
         flashColor = Theme.scoreCheckout
         HapticManager.shared.checkout()
         SoundManager.shared.play(.checkout)
-        // The recorded "game shot" says "and the match", so only the score.
-        SpeechCaller.shared.callVisit(visit)
+        // The plain "game shot" says "and the match", so legs and sets have
+        // their own calls. A set is won when the leg count went back to zero.
+        let setWon = engine.current.setsToWin > 1 && engine.legsWon.allSatisfy { $0 == 0 }
+        if setWon {
+            SpeechCaller.shared.callSetWon(number: engine.setsWon[winnerIndex])
+        } else {
+            SpeechCaller.shared.callLegWon(number: engine.legsWon[winnerIndex])
+        }
     }
 
     /// The player's most recent completed visit ("Last 60", "Bust").
@@ -358,6 +364,7 @@ struct X01GameView: View {
 
     private func playVisit(_ total: Int, dartsUsed: Int = 3, doubleDarts: Int? = nil) {
         let playerName = engine.currentPlayer.name
+        let playerIndex = engine.currentPlayerIndex
         let outcome = engine.throwVisit(total: total, dartsUsed: dartsUsed, doubleDarts: doubleDarts)
         switch outcome {
         case .bust:
@@ -375,7 +382,7 @@ struct X01GameView: View {
             withAnimation { showConfetti = true }
             showGameOverSoon()
         case .legWon:
-            announceLeg(winner: playerName, visit: total)
+            announceLeg(winner: playerName, winnerIndex: playerIndex, visit: total)
         case .turnComplete, .normal:
             if total == 180 { oneEighties += 1 }
             popup = .turnDone(next: engine.currentPlayer.name)
@@ -409,6 +416,7 @@ struct X01GameView: View {
 
     private func handleThrow(_ dart: Dart) {
         let playerName = engine.currentPlayer.name
+        let playerIndex = engine.currentPlayerIndex
         let visitTotal = turnTotal + dart.points
         let outcome = engine.throwDart(dart)
 
@@ -437,7 +445,7 @@ struct X01GameView: View {
             SpeechCaller.shared.callVisit(visitTotal)
 
         case .legWon:
-            announceLeg(winner: playerName, visit: visitTotal)
+            announceLeg(winner: playerName, winnerIndex: playerIndex, visit: visitTotal)
 
         case .normal:
             if dart.multiplier != .single || dart.isBull {

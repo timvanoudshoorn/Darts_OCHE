@@ -66,20 +66,19 @@ struct AroundClockGameView: View {
 
                 progressCards
 
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text("TARGET")
+                HStack(spacing: 14) {
+                    Text("THROW\nAT")
                         .font(OcheFont.label(13))
                         .tracking(1)
+                        .multilineTextAlignment(.trailing)
                         .foregroundStyle(Theme.textSecondary)
-                    Text(shortTargetLabel(for: engine.currentPlayerIndex))
-                        .font(OcheFont.scoreDisplay(56))
-                        .foregroundStyle(accent)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .shadow(color: accent.opacity(0.35), radius: 16)
-                        .contentTransition(.numericText())
+                    TargetBadge(text: shortTargetLabel(for: engine.currentPlayerIndex), accent: accent)
                 }
-                .accessibilityElement(children: .combine)
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 4)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Target \(shortTargetLabel(for: engine.currentPlayerIndex))")
+                .animation(Motion.settle, value: engine.currentTarget(for: engine.currentPlayerIndex))
 
                 GameBoard(
                     hits: engine.currentTurnDarts,

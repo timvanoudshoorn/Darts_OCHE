@@ -16,6 +16,7 @@ enum ScreenshotRoute {
         case "doubles": return .play(.doubles, config)
         case "trainer": return .play(.checkoutTrainer, config)
         case "killer": return .play(.killer, config)
+        case "clock": return .play(.aroundTheClock, config)
         default: return nil
         }
     }
