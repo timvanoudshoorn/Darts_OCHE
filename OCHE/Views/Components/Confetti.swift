@@ -22,11 +22,13 @@ struct ConfettiBurst: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let pieces: [Piece]
+    /// State, so a parent redrawing (switching player tabs on the end screen)
+    /// keeps these pieces instead of making new ones that fall again.
+    @State private var pieces: [Piece]
 
     init(count: Int = 40) {
         var rng = SeededGenerator(seed: UInt64(Date().timeIntervalSinceReferenceDate * 1000))
-        pieces = (0..<count).map { _ in
+        let made: [Piece] = (0..<count).map { _ in
             Piece(
                 xFraction: CGFloat.random(in: 0...1, using: &rng),
                 color: Self.colors.randomElement(using: &rng) ?? Theme.scoreCheckout,
@@ -37,6 +39,7 @@ struct ConfettiBurst: View {
                 drift: CGFloat.random(in: -60...60, using: &rng)
             )
         }
+        _pieces = State(initialValue: made)
     }
 
     var body: some View {
