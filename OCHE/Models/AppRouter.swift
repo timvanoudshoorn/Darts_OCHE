@@ -11,6 +11,9 @@ enum Route: Hashable, Codable {
     case play(GameMode, GameLaunchConfig)
     case daily
     case dailySetup(DailyChallenge)
+    #if DEBUG
+    case screenshotGameOver
+    #endif
 }
 
 /// Owns the navigation path so any screen (in particular `GameOverView`) can

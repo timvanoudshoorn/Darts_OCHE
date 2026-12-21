@@ -7,16 +7,26 @@ import SwiftUI
 /// green is a double or a finish, red is a triple, pink-red is a bust.
 /// Some property names are older than their values (`cyan` is the accent).
 enum Theme {
+    /// The colour set in use. Release builds always use `.classic`; debug
+    /// builds can be launched with `-themeVariant <name>` to compare looks.
+    static let variant: ThemeVariant = {
+        #if DEBUG
+        if let name = UserDefaults.standard.string(forKey: "themeVariant"),
+           let v = ThemeVariant(rawValue: name) { return v }
+        #endif
+        return .classic
+    }()
+
     // MARK: Base
 
-    static let background = Color(hex: 0x0B0D12)
-    static let surface = Color(hex: 0x161922)
-    static let surfaceElevated = Color(hex: 0x1E222E)
+    static var background: Color { Color(hex: variant.background) }
+    static var surface: Color { Color(hex: variant.surface) }
+    static var surfaceElevated: Color { Color(hex: variant.elevated) }
     static let stroke = Color.white.opacity(0.07)
     /// Selected segment of a segmented control, idle avatar disc.
-    static let segment = Color(hex: 0x2A2F3D)
+    static var segment: Color { Color(hex: variant.segment) }
     /// Highlighted row inside a list (the player on turn).
-    static let rowHighlight = Color(hex: 0x232837)
+    static var rowHighlight: Color { Color(hex: variant.segment) }
 
     static let textPrimary = Color.white
     static let textSecondary = Color.white.opacity(0.68)   // 9.0:1 on surface (was 0.55 → 6.1:1)
@@ -25,11 +35,11 @@ enum Theme {
     // MARK: Accent palette
 
     /// The brand accent: buttons, the player on turn, highlights.
-    static let accent = Color(hex: 0xC8F53C)
+    static var accent: Color { Color(hex: variant.accent) }
     /// Text and icons on top of a solid accent fill.
-    static let onAccent = Color(hex: 0x0B0D12)
+    static var onAccent: Color { Color(hex: variant.background) }
     /// Older name for `accent`.
-    static let cyan = accent
+    static var cyan: Color { accent }
     /// Secondary tint for triple-hits / Halve-It — genuinely distinct from
     /// both the brand accent and `bust` (previously this and `magenta`
     /// were the same color as `bust`).
@@ -42,10 +52,12 @@ enum Theme {
     /// instead, so both stops are the same color — every call site that
     /// renders this (big score numbers, headings, active-state borders)
     /// now gets a flat brand-accent fill rather than a rainbow blend.
-    static let accentGradient = LinearGradient(
-        colors: [cyan, cyan],
-        startPoint: .topLeading, endPoint: .bottomTrailing
-    )
+    static var accentGradient: LinearGradient {
+        LinearGradient(
+            colors: [cyan, cyan],
+            startPoint: .topLeading, endPoint: .bottomTrailing
+        )
+    }
 
     // MARK: Ambient gradient colors (background glows) — kept as aliases
     // so existing call sites continue to compile.
@@ -69,7 +81,7 @@ enum Theme {
     // MARK: Game mode accent colors
 
     static let modeAroundClock = green
-    static let modeStandard = cyan
+    static var modeStandard: Color { cyan }
     static let modeCricket = Color(hex: 0x1FB6A6)
     static let modeCountUp = amber
     static let modeKiller = Color(hex: 0xEA6BC4)  // pink: was a near-twin of `bust` red
@@ -106,6 +118,52 @@ extension Color {
         let g = Double((hex >> 8) & 0xFF) / 255.0
         let b = Double(hex & 0xFF) / 255.0
         self.init(.sRGB, red: r, green: g, blue: b, opacity: opacity)
+    }
+}
+
+/// Colour sets for comparing looks. Only `.classic` ships.
+enum ThemeVariant: String {
+    case classic, tavern, broadcast, felt
+
+    var background: UInt32 {
+        switch self {
+        case .classic: return 0x0B0D12
+        case .tavern: return 0x140E09
+        case .broadcast: return 0x090B1C
+        case .felt: return 0x08140F
+        }
+    }
+    var surface: UInt32 {
+        switch self {
+        case .classic: return 0x161922
+        case .tavern: return 0x231910
+        case .broadcast: return 0x12163A
+        case .felt: return 0x0F2419
+        }
+    }
+    var elevated: UInt32 {
+        switch self {
+        case .classic: return 0x1E222E
+        case .tavern: return 0x2F2216
+        case .broadcast: return 0x1B2152
+        case .felt: return 0x173324
+        }
+    }
+    var segment: UInt32 {
+        switch self {
+        case .classic: return 0x2A2F3D
+        case .tavern: return 0x3D2E1E
+        case .broadcast: return 0x262E6B
+        case .felt: return 0x1F4531
+        }
+    }
+    var accent: UInt32 {
+        switch self {
+        case .classic: return 0xC8F53C
+        case .tavern: return 0xF2A93B
+        case .broadcast: return 0x3DE0FF
+        case .felt: return 0xF4E9B8
+        }
     }
 }
 

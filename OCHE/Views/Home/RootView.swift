@@ -36,6 +36,10 @@ struct RootView: View {
                     DailyView()
                 case .dailySetup(let challenge):
                     SetupView(mode: challenge.mode, daily: challenge)
+                #if DEBUG
+                case .screenshotGameOver:
+                    ScreenshotRoute.gameOver()
+                #endif
                 }
             }
         }
