@@ -206,7 +206,7 @@ struct VisitStrip: View {
     var body: some View {
         HStack(spacing: 12) {
             Dartboard(hits: darts)
-                .frame(width: 92, height: 92)
+                .frame(width: 108, height: 108)
 
             VStack(spacing: 8) {
                 HStack(spacing: 6) {
@@ -252,7 +252,7 @@ struct VisitStrip: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 44)
+        .frame(height: 50)
     }
 }
 

@@ -187,7 +187,7 @@ struct ModeTile: View {
             // The game's icon, large and faint, like a stamp in the corner.
             Image(systemName: mode.icon)
                 .font(.system(size: 78, weight: .black))
-                .foregroundStyle(mode.accentColor.opacity(0.09))
+                .foregroundStyle(mode.accentColor.opacity(0.06))
                 .rotationEffect(.degrees(-12))
                 .offset(x: 14, y: 18)
                 .accessibilityHidden(true)

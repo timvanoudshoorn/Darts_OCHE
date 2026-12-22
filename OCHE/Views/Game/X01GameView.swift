@@ -134,6 +134,7 @@ struct X01GameView: View {
             }
             .padding(16)
             .padding(.bottom, 8)
+            .frame(maxHeight: .infinity, alignment: .top)
 
             if showConfetti {
                 ConfettiBurst()

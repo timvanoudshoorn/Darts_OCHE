@@ -184,7 +184,7 @@ struct NumberPadButton: View {
                     }
                 }
             }
-            .frame(height: 48)
+            .frame(height: 54)
         }
         .buttonStyle(SquashButtonStyle())
         .scaleEffect(state == .checkout && pulse && !flat ? 1.06 : 1.0)
