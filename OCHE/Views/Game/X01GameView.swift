@@ -115,9 +115,7 @@ struct X01GameView: View {
                 }
 
                 if botLevel != nil {
-                    GameBoard(hits: engine.currentTurnDarts)
-
-                    DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+                    VisitStrip(darts: engine.currentTurnDarts, accent: accent)
 
                     botPanel
                 } else if currentInput == .visitTotal {
@@ -129,9 +127,7 @@ struct X01GameView: View {
                         onSubmit: submitVisit
                     )
                 } else {
-                    GameBoard(hits: engine.currentTurnDarts)
-
-                    DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+                    VisitStrip(darts: engine.currentTurnDarts, accent: accent)
 
                     NumberPad(multiplier: $multiplier, accent: accent, stateFor: cellState, onThrow: handleThrow)
                 }

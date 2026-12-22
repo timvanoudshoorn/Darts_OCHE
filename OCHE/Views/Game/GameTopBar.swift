@@ -32,7 +32,7 @@ struct GameTopBar: View {
                 Image(systemName: "xmark")
                     .symbolFont(16, weight: .bold)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(Theme.surface))
+                    .background(Circle().fill(LinearGradient(colors: [Theme.surfaceElevated, Theme.surface], startPoint: .top, endPoint: .bottom)))
                     .overlay(Circle().strokeBorder(Theme.stroke, lineWidth: 1.5))
                     .foregroundStyle(Theme.textSecondary)
             }
@@ -80,7 +80,7 @@ struct GameTopBar: View {
                 Image(systemName: "arrow.uturn.backward")
                     .symbolFont(16, weight: .bold)
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(Theme.surface))
+                    .background(Circle().fill(LinearGradient(colors: [Theme.surfaceElevated, Theme.surface], startPoint: .top, endPoint: .bottom)))
                     .overlay(Circle().strokeBorder(Theme.stroke, lineWidth: 1.5))
                     .foregroundStyle(canUndo ? Theme.textPrimary : Theme.textTertiary)
             }

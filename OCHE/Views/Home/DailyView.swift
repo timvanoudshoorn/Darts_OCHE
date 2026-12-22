@@ -83,11 +83,7 @@ struct DailyView: View {
         VStack(spacing: 12) {
             standing
 
-            Picker("Period", selection: $tab) {
-                Text("Today").tag(Tab.today)
-                Text("This week").tag(Tab.week)
-            }
-            .pickerStyle(.segmented)
+            PillSegmented(selection: $tab, options: [("Today", Tab.today), ("This week", Tab.week)])
 
             if tab == .today {
                 todayPage

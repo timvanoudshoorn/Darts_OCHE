@@ -60,6 +60,13 @@ struct ScoreCard: View {
         .padding(.vertical, compact ? 8 : 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardStyle(cornerRadius: Corner.xl, isHighlighted: isActive, highlightColor: accent)
+        .overlay {
+            if isActive {
+                RoundedRectangle(cornerRadius: Corner.xl)
+                    .fill(LinearGradient(colors: [accent.opacity(0.16), .clear], startPoint: .topLeading, endPoint: .center))
+                    .allowsHitTesting(false)
+            }
+        }
         .onChange(of: remaining) { _ in
             withAnimation(Motion.impact) {
                 slamScale = 1.06
@@ -187,6 +194,65 @@ struct PlayerTable: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.name), \(row.legs.map { "\($0) legs won, " } ?? "")\(row.sets.map { "\($0) sets won, " } ?? "")\(row.value)\(row.note.isEmpty ? "" : ", " + row.note)\(row.isActive ? ", current turn" : "")")
+    }
+}
+
+/// The current visit in one card: the board with this visit's darts on the
+/// left, the three darts as chips and the visit total on the right.
+struct VisitStrip: View {
+    var darts: [Dart]
+    var accent: Color
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Dartboard(hits: darts)
+                .frame(width: 92, height: 92)
+
+            VStack(spacing: 8) {
+                HStack(spacing: 6) {
+                    ForEach(0..<3, id: \.self) { i in
+                        chip(i < darts.count ? darts[i] : nil)
+                    }
+                }
+                HStack(alignment: .firstTextBaseline) {
+                    Text("THIS VISIT")
+                        .font(OcheFont.label(12))
+                        .tracking(1.2)
+                        .foregroundStyle(Theme.textSecondary)
+                    Spacer()
+                    Text("\(darts.reduce(0) { $0 + $1.points })")
+                        .font(OcheFont.scoreDisplay(30))
+                        .foregroundStyle(darts.isEmpty ? Theme.textTertiary : Theme.textPrimary)
+                        .contentTransition(.numericText())
+                }
+            }
+        }
+        .padding(10)
+        .cardStyle(cornerRadius: Corner.lg)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(darts.isEmpty ? "No darts thrown yet this turn" : "Thrown: " + darts.map(\.fullLabel).joined(separator: ", ") + ", total \(darts.reduce(0) { $0 + $1.points })")
+    }
+
+    @ViewBuilder
+    private func chip(_ dart: Dart?) -> some View {
+        ZStack {
+            if let dart {
+                RoundedRectangle(cornerRadius: 11)
+                    .fill(dart.isMiss ? Theme.surfaceElevated : dart.multiplier.color.opacity(0.18))
+                RoundedRectangle(cornerRadius: 11)
+                    .strokeBorder(dart.isMiss ? Color.clear : dart.multiplier.color.opacity(0.55), lineWidth: 1.2)
+                Text(dart.label)
+                    .font(OcheFont.button(20))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .foregroundStyle(dart.isMiss ? Theme.textTertiary : dart.multiplier.color)
+            } else {
+                RoundedRectangle(cornerRadius: 11)
+                    .strokeBorder(Color.white.opacity(0.10), style: StrokeStyle(lineWidth: 1.2, dash: [4, 4]))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 44)
     }
 }
 

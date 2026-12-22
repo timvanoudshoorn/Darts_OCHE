@@ -48,10 +48,10 @@ struct NumberPad: View {
         VStack(spacing: Spacing.sm) {
             MultiplierSelector(multiplier: $multiplier)
 
-            // One block with hairline gaps instead of 23 floating buttons.
-            VStack(spacing: 1) {
+            // Individual keycaps in a tight grid.
+            VStack(spacing: 6) {
                 ForEach(0..<4, id: \.self) { row in
-                    HStack(spacing: 1) {
+                    HStack(spacing: 6) {
                         ForEach(1...5, id: \.self) { column in
                             numberKey(row * 5 + column)
                         }
@@ -59,29 +59,26 @@ struct NumberPad: View {
                 }
                 // 25 and the bull are their own keys, so neither depends on
                 // the multiplier above.
-                HStack(spacing: 1) {
+                HStack(spacing: 6) {
                     bullKey(Dart(value: 25, multiplier: .single), label: "25")
                     bullKey(Dart(value: 25, multiplier: .double), label: "BULL")
-                    NumberPadButton(dart: Dart.miss, state: .normal, accent: accent, customLabel: "MISS", flat: true) {
+                    NumberPadButton(dart: Dart.miss, state: .normal, accent: accent, customLabel: "MISS") {
                         throwDart(Dart.miss)
                     }
                 }
             }
-            .background(Color.white.opacity(0.06))
-            .clipShape(RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Theme.stroke, lineWidth: 1))
         }
     }
 
     private func numberKey(_ n: Int) -> some View {
         let dart = Dart(value: n, multiplier: multiplier)
-        return NumberPadButton(dart: dart, state: stateFor(dart), accent: accent, flat: true) {
+        return NumberPadButton(dart: dart, state: stateFor(dart), accent: accent) {
             throwDart(dart)
         }
     }
 
     private func bullKey(_ dart: Dart, label: String) -> some View {
-        NumberPadButton(dart: dart, state: stateFor(dart), accent: accent, customLabel: label, flat: true) {
+        NumberPadButton(dart: dart, state: stateFor(dart), accent: accent, customLabel: label) {
             throwDart(dart)
         }
     }
@@ -107,14 +104,12 @@ struct MultiplierSelector: View {
                         .minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity, minHeight: 40)
                         .background(
-                            RoundedRectangle(cornerRadius: 10)
-                                .fill(isActive ? Theme.segment : Color.clear)
+                            RoundedRectangle(cornerRadius: 11)
+                                .fill(isActive
+                                      ? AnyShapeStyle(LinearGradient(colors: [mult.color, mult.color.opacity(0.82)], startPoint: .top, endPoint: .bottom))
+                                      : AnyShapeStyle(Color.clear))
                         )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10)
-                                .strokeBorder(isActive ? mult.color.opacity(0.7) : Color.clear, lineWidth: 1.5)
-                        )
-                        .foregroundStyle(mult.color)
+                        .foregroundStyle(isActive ? Theme.onAccent : mult.color)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(SquashButtonStyle())
@@ -145,7 +140,7 @@ struct NumberPadButton: View {
         dart.isMiss ? Theme.textSecondary : dart.multiplier.color
     }
 
-    private var radius: CGFloat { flat ? 0 : 14 }
+    private var radius: CGFloat { flat ? 0 : 13 }
 
     var body: some View {
         Button {
@@ -155,7 +150,7 @@ struct NumberPadButton: View {
         } label: {
             ZStack {
                 RoundedRectangle(cornerRadius: radius)
-                    .fill(Theme.surface)
+                    .fill(LinearGradient(colors: [Theme.surfaceElevated, Theme.surface], startPoint: .top, endPoint: .bottom))
                 RoundedRectangle(cornerRadius: radius)
                     .fill(stateTint)
                 RoundedRectangle(cornerRadius: radius)
@@ -189,7 +184,7 @@ struct NumberPadButton: View {
                     }
                 }
             }
-            .frame(height: 52)
+            .frame(height: 48)
         }
         .buttonStyle(SquashButtonStyle())
         .scaleEffect(state == .checkout && pulse && !flat ? 1.06 : 1.0)
@@ -227,7 +222,7 @@ struct NumberPadButton: View {
         case .bust: return Theme.bust.opacity(0.45)
         case .near: return Theme.near
         case .target: return accent
-        case .normal: return Theme.stroke
+        case .normal: return Color.white.opacity(0.11)
         }
     }
 

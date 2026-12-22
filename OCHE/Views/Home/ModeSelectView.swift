@@ -154,7 +154,8 @@ struct ModeTile: View {
                     .symbolFont(18, weight: .bold)
                     .foregroundStyle(mode.accentColor)
                     .frame(width: 40, height: 40)
-                    .background(RoundedRectangle(cornerRadius: Corner.md).fill(mode.accentColor.opacity(0.16)))
+                    .background(RoundedRectangle(cornerRadius: Corner.md).fill(mode.accentColor.opacity(0.18)))
+                    .overlay(RoundedRectangle(cornerRadius: Corner.md).strokeBorder(mode.accentColor.opacity(0.35), lineWidth: 1))
                 Spacer(minLength: 4)
                 HStack(spacing: 3) {
                     Image(systemName: "person.2.fill")
@@ -182,15 +183,22 @@ struct ModeTile: View {
         }
         .padding(Spacing.md)
         .frame(maxWidth: .infinity, minHeight: wide ? 96 : 124, alignment: .topLeading)
-        .cardStyle(cornerRadius: Corner.xl)
-        .overlay(alignment: .bottom) {
-            // A thin bar in the game's colour, like a marker on the board.
-            Capsule()
-                .fill(mode.accentColor)
-                .frame(width: 28, height: 3)
-                .padding(.bottom, 6)
+        .background(alignment: .bottomTrailing) {
+            // The game's icon, large and faint, like a stamp in the corner.
+            Image(systemName: mode.icon)
+                .font(.system(size: 78, weight: .black))
+                .foregroundStyle(mode.accentColor.opacity(0.09))
+                .rotationEffect(.degrees(-12))
+                .offset(x: 14, y: 18)
                 .accessibilityHidden(true)
         }
+        .background(
+            LinearGradient(colors: [mode.accentColor.opacity(0.20), .clear],
+                           startPoint: .topLeading, endPoint: .center)
+                .clipShape(RoundedRectangle(cornerRadius: Corner.xl))
+        )
+        .clipShape(RoundedRectangle(cornerRadius: Corner.xl))
+        .cardStyle(cornerRadius: Corner.xl)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(mode.title). \(mode.subtitle). \(players) players")
     }
