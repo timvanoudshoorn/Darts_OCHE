@@ -17,6 +17,11 @@ enum ScreenshotRoute {
         case "trainer": return .play(.checkoutTrainer, config)
         case "killer": return .play(.killer, config)
         case "clock": return .play(.aroundTheClock, config)
+        case "cricket": return .play(.cricket, config)
+        case "halveit": return .play(.halveIt, config)
+        case "countup": return .play(.countUp, config)
+        case "p170": return .play(.practice170, config)
+        case "setup": return .setup(.standard)
         case "x01":
             config.players = Array(players.prefix(2))
             config.startingScore = 501

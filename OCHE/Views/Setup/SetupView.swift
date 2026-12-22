@@ -90,11 +90,7 @@ struct SetupView: View {
 
     private var startButton: some View {
         Button(action: start) {
-            Text("START")
-                .font(OcheFont.heading(22))
-                .frame(maxWidth: .infinity, minHeight: 56)
-                .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.accent))
-                .foregroundStyle(Theme.onAccent)
+            ActionKey(title: "START", systemImage: "chevron.right", height: 56)
         }
         .buttonStyle(SquashButtonStyle())
         .padding(.horizontal, Spacing.xl)

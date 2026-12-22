@@ -40,11 +40,7 @@ struct WalkOnView: View {
                 Spacer()
 
                 Button(action: next) {
-                    Text(index + 1 < entries.count ? "NEXT PLAYER" : "GAME ON")
-                        .font(OcheFont.heading(22))
-                        .frame(maxWidth: .infinity, minHeight: 58)
-                        .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.accent))
-                        .foregroundStyle(Theme.onAccent)
+                    ActionKey(title: index + 1 < entries.count ? "NEXT PLAYER" : "GAME ON", systemImage: "chevron.right", height: 58)
                 }
                 .buttonStyle(SquashButtonStyle())
                 Button("Skip") { finish() }

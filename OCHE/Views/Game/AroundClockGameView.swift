@@ -167,13 +167,13 @@ struct AroundClockGameView: View {
                 .frame(maxWidth: .infinity)
 
                 if engine.multipliersCount {
-                    HitMissButton(title: "D", subtitle: "Double", tint: Theme.double, height: 76) {
+                    HitMissButton(title: "D", subtitle: "Double", rings: 2, tint: Theme.double, height: 76) {
                         handleThrow(Dart(value: target, multiplier: .double))
                     }
                     .frame(width: 96)
 
                     if target != 25 {
-                        HitMissButton(title: "T", subtitle: "Triple", tint: Theme.triple, height: 76) {
+                        HitMissButton(title: "T", subtitle: "Triple", rings: 3, tint: Theme.triple, height: 76) {
                             handleThrow(Dart(value: target, multiplier: .triple))
                         }
                         .frame(width: 96)

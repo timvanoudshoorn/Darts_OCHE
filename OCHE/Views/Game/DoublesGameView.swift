@@ -120,11 +120,7 @@ struct DoublesGameView: View {
 
                 if config.dailyKey == nil {
                     Button(action: finish) {
-                        Text("FINISH")
-                            .font(OcheFont.heading(20))
-                            .frame(maxWidth: .infinity, minHeight: 52)
-                            .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.accent))
-                            .foregroundStyle(Theme.onAccent)
+                        ActionKey(title: "FINISH", height: 48)
                     }
                     .buttonStyle(SquashButtonStyle())
                     .disabled(engine.dartLog.isEmpty)

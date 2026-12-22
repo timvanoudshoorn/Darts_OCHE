@@ -236,11 +236,7 @@ struct DailyView: View {
             }
 
             NavigationLink(value: Route.dailySetup(challenge)) {
-                Text("PLAY")
-                    .font(OcheFont.heading(22))
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.accent))
-                    .foregroundStyle(Theme.onAccent)
+                ActionKey(title: "PLAY", systemImage: "chevron.right", height: 52)
             }
             .buttonStyle(SquashButtonStyle())
         }

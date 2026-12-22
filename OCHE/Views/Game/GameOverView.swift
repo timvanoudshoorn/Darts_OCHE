@@ -152,13 +152,7 @@ struct GameOverView: View {
                 // A tournament match has one way on: back to the bracket.
                 if config.tournamentMatch == nil {
                     Button(action: { (onHome ?? defaultHome)() }) {
-                        Text("HOME")
-                            .font(OcheFont.heading(18))
-                            .frame(width: 90)
-                            .frame(minHeight: 54)
-                            .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.surface))
-                            .overlay(RoundedRectangle(cornerRadius: Corner.xl).strokeBorder(Theme.stroke, lineWidth: 1))
-                            .foregroundStyle(Theme.textPrimary)
+                        GhostKey(title: "HOME", width: 96)
                     }
                 }
                 if let shareImage {
@@ -166,13 +160,7 @@ struct GameOverView: View {
                         item: Image(uiImage: shareImage),
                         preview: SharePreview("OCHE result", image: Image(uiImage: shareImage))
                     ) {
-                        Image(systemName: "square.and.arrow.up")
-                            .symbolFont(19, weight: .bold)
-                            .frame(width: 58)
-                            .frame(minHeight: 54)
-                            .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.surface))
-                            .overlay(RoundedRectangle(cornerRadius: Corner.xl).strokeBorder(Theme.stroke, lineWidth: 1))
-                            .foregroundStyle(Theme.textPrimary)
+                        GhostKey(systemImage: "square.and.arrow.up", width: 58)
                     }
                     .accessibilityLabel("Share result")
                 }
@@ -183,13 +171,7 @@ struct GameOverView: View {
                         (onPlayAgain ?? defaultPlayAgain)()
                     }
                 } label: {
-                    Text(config.tournamentMatch != nil ? "TO THE BRACKET" : "REMATCH")
-                        .font(OcheFont.heading(20))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity, minHeight: 54)
-                        .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.accent))
-                        .foregroundStyle(Color.black)
+                    ActionKey(title: config.tournamentMatch != nil ? "TO THE BRACKET" : "REMATCH", height: 54)
                 }
             }
             .buttonStyle(SquashButtonStyle())

@@ -141,7 +141,7 @@ jobs:
           xcrun simctl install "$DEVICE_ID" "$APP"
           BUNDLE=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")
           mkdir -p "$RUNNER_TEMP/shots"
-          for name in home modeSelect daily barney doubles trainer killer clock; do
+          for name in home modeSelect daily barney doubles trainer killer clock cricket halveit countup p170 setup; do
             xcrun simctl terminate "$DEVICE_ID" "$BUNDLE" || true
             xcrun simctl launch "$DEVICE_ID" "$BUNDLE" -screenshotRoute "$name"
             sleep 6
@@ -152,14 +152,6 @@ jobs:
             xcrun simctl launch "$DEVICE_ID" "$BUNDLE" -screenshotRoute x01 -screenshotMultiplier "$mult"
             sleep 6
             xcrun simctl io "$DEVICE_ID" screenshot "$RUNNER_TEMP/shots/x01_mult$mult.png"
-          done
-          for variant in classic tavern broadcast felt; do
-            for name in modeSelect x01 gameover; do
-              xcrun simctl terminate "$DEVICE_ID" "$BUNDLE" || true
-              xcrun simctl launch "$DEVICE_ID" "$BUNDLE" -screenshotRoute "$name" -themeVariant "$variant"
-              sleep 6
-              xcrun simctl io "$DEVICE_ID" screenshot "$RUNNER_TEMP/shots/v_${variant}_${name}.png"
-            done
           done
 
       - name: Upload screenshots

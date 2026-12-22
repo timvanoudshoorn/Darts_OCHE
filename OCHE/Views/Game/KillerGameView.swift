@@ -157,13 +157,13 @@ struct KillerGameView: View {
         let ownNumber = engine.assignedNumber(for: engine.currentPlayerIndex) ?? 0
         return VStack(spacing: 8) {
             HStack(spacing: 8) {
-                HitMissButton(title: "SINGLE", subtitle: "+1 life", tint: Theme.green, height: 72) {
+                HitMissButton(title: "SINGLE", subtitle: "+1 life", rings: 1, tint: Theme.green, height: 72) {
                     handleThrow(Dart(value: ownNumber, multiplier: .single))
                 }
-                HitMissButton(title: "DOUBLE", subtitle: "+2 lives", tint: Theme.double, height: 72) {
+                HitMissButton(title: "DOUBLE", subtitle: "+2 lives", rings: 2, tint: Theme.double, height: 72) {
                     handleThrow(Dart(value: ownNumber, multiplier: .double))
                 }
-                HitMissButton(title: "TRIPLE", subtitle: "+3 lives", tint: Theme.triple, height: 72) {
+                HitMissButton(title: "TRIPLE", subtitle: "+3 lives", rings: 3, tint: Theme.triple, height: 72) {
                     handleThrow(Dart(value: ownNumber, multiplier: .triple))
                 }
             }
@@ -187,6 +187,7 @@ struct KillerGameView: View {
                     HitMissButton(
                         title: m == .single ? "SINGLE" : (m == .double ? "DOUBLE" : "TRIPLE"),
                         subtitle: lives == 1 ? "-1 life" : "-\(lives) lives",
+                        rings: lives,
                         tint: m == .single ? Theme.green : Theme.color(for: m),
                         filled: multiplier == m,
                         height: 72
@@ -221,48 +222,55 @@ struct KillerGameView: View {
         }
     }
 
-    /// Status card describing what the current player needs to do.
+    /// Status banner describing what the current player needs to do.
     private var statusCard: some View {
         let p = engine.currentPlayerIndex
-        let text: String
+        let tag: String
+        let detail: String
         let isKillerBanner: Bool
 
         if engine.phase == .assignment {
-            text = "\(engine.currentPlayer.name): throw to claim your number"
+            tag = "CLAIM"
+            detail = "\(engine.currentPlayer.name): throw to claim your number"
             isKillerBanner = false
         } else if engine.isLive(p) {
-            text = "\(engine.currentPlayer.name) is a Killer — hit a rival's number"
+            tag = "KILLER"
+            detail = "\(engine.currentPlayer.name): hit a rival's number"
             isKillerBanner = true
         } else if let number = engine.assignedNumber(for: p) {
             let remaining = max(0, engine.maxLives - engine.lives(for: p))
-            text = "\(engine.currentPlayer.name): hit \(number) — \(remaining) more to be Killer"
+            tag = "BUILD"
+            detail = "\(engine.currentPlayer.name): hit \(number), \(remaining) more to be Killer"
             isKillerBanner = false
         } else {
-            text = "\(engine.currentPlayer.name)'s turn"
+            tag = "TURN"
+            detail = "\(engine.currentPlayer.name)'s turn"
             isKillerBanner = false
         }
+        let tone = isKillerBanner ? Theme.bust : accent
 
-        return HStack(spacing: 8) {
-            if isKillerBanner {
-                Image(systemName: "bolt.heart.fill")
-                    .symbolFont(16, weight: .bold)
-                    .foregroundStyle(Theme.bust)
-            }
-            Text(text)
-                .font(OcheFont.body(14))
-                .foregroundStyle(isKillerBanner ? Theme.bust : Theme.textSecondary)
+        return HStack(spacing: 10) {
+            Text(tag)
+                .font(OcheFont.scoreDisplay(17))
+                .tracking(1.5)
+                .foregroundStyle(Theme.onAccent)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3)
+                .background(Capsule().fill(LinearGradient(colors: [tone, tone.opacity(0.75)], startPoint: .top, endPoint: .bottom)))
+                .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.16, d: 1, tx: 2, ty: 0))
+            Text(detail)
+                .font(OcheFont.bodyBold(14))
+                .foregroundStyle(isKillerBanner ? Theme.textPrimary : Theme.textSecondary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, isKillerBanner ? 10 : 0)
-        .padding(.horizontal, isKillerBanner ? 14 : 0)
+        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
         .background(
-            Group {
-                if isKillerBanner {
-                    RoundedRectangle(cornerRadius: Corner.md)
-                        .fill(Theme.bust.opacity(0.12))
-                        .overlay(RoundedRectangle(cornerRadius: Corner.md).strokeBorder(Theme.bust.opacity(0.5), lineWidth: 1.5))
-                }
-            }
+            RoundedRectangle(cornerRadius: Corner.md, style: .continuous)
+                .fill(LinearGradient(colors: [tone.opacity(isKillerBanner ? 0.22 : 0.10), tone.opacity(0.03)], startPoint: .leading, endPoint: .trailing))
+                .overlay(RoundedRectangle(cornerRadius: Corner.md, style: .continuous).strokeBorder(tone.opacity(isKillerBanner ? 0.6 : 0.25), lineWidth: isKillerBanner ? 1.5 : 1))
         )
     }
 
@@ -357,7 +365,8 @@ struct KillerGameView: View {
     }
 }
 
-/// Per-player Killer card: claimed number, live/marks status, lives remaining.
+/// Per-player Killer card: claimed number inside board rings, status chip and
+/// a row of hearts for the lives.
 struct KillerCard: View {
     var playerName: String
     var number: Int?
@@ -369,62 +378,89 @@ struct KillerCard: View {
     var accent: Color
     var compact: Bool = false
 
+    private var tone: Color { isLive ? Theme.bust : accent }
+
     var body: some View {
-        VStack(spacing: 6) {
-            HStack {
+        VStack(spacing: compact ? 5 : 7) {
+            HStack(spacing: 6) {
+                PlayerAvatar(name: playerName, isActive: isActive, size: compact ? 18 : 24)
                 Text(playerName)
                     .font(OcheFont.bodyBold(compact ? 13 : 15))
                     .foregroundStyle(isActive ? Theme.textPrimary : Theme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .strikethrough(isOut)
-                Spacer()
-                Image(systemName: isLive ? "skull.fill" : "heart.fill")
-                    .foregroundStyle(isLive ? Theme.bust : accent)
+                Spacer(minLength: 0)
             }
 
-            Text(number.map { "\($0)" } ?? "—")
-                .font(OcheFont.scoreDisplay(compact ? 32 : 52))
-                .foregroundStyle(Theme.textPrimary)
+            numberDisc
 
-            if isOut {
-                Text("OUT")
-                    .font(OcheFont.label(11))
-                    .foregroundStyle(Theme.textTertiary)
-            } else if isLive {
-                Label("KILLER", systemImage: "bolt.heart.fill")
-                    .font(OcheFont.label(11))
-                    .foregroundStyle(Theme.bust)
-            } else {
-                Text("BUILDING")
-                    .font(OcheFont.label(11))
-                    .foregroundStyle(Theme.textTertiary)
-            }
+            statusChip
 
             livesRow
         }
         .padding(compact ? Spacing.sm : Spacing.md)
         .frame(maxWidth: .infinity)
         .opacity(isOut ? 0.4 : 1.0)
-        .cardStyle(cornerRadius: Corner.xl, isHighlighted: isActive, highlightColor: accent)
+        .cardStyle(cornerRadius: Corner.xl, isHighlighted: isActive, highlightColor: tone)
+        .overlay {
+            if isActive {
+                RoundedRectangle(cornerRadius: Corner.xl)
+                    .fill(LinearGradient(colors: [tone.opacity(0.16), .clear], startPoint: .topLeading, endPoint: .center))
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    /// The claimed number inside rings, like looking at the board.
+    private var numberDisc: some View {
+        let d: CGFloat = compact ? 50 : 70
+        return ZStack {
+            Circle().fill(RadialGradient(colors: [tone.opacity(isLive ? 0.30 : 0.16), .clear], center: .center, startRadius: 2, endRadius: d * 0.6))
+            Circle().strokeBorder(tone.opacity(0.55), lineWidth: 2)
+            Circle().strokeBorder(tone.opacity(0.22), lineWidth: 2).padding(compact ? 5 : 7)
+            Text(number.map { "\($0)" } ?? "?")
+                .font(OcheFont.scoreDisplay(compact ? 30 : 44))
+                .foregroundStyle(LinearGradient(colors: [Theme.textPrimary, Theme.textPrimary.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+                .shadow(color: .black.opacity(0.55), radius: 0, y: 1.5)
+                .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.16, d: 1, tx: 3, ty: 0))
+        }
+        .frame(width: d, height: d)
+    }
+
+    private var statusChip: some View {
+        let hot = isLive && !isOut
+        let text = isOut ? "OUT" : (isLive ? "KILLER" : "BUILDING")
+        return HStack(spacing: 4) {
+            if hot { Image(systemName: "skull.fill").font(.system(size: 10, weight: .bold)) }
+            Text(text)
+                .font(OcheFont.scoreDisplay(compact ? 12 : 14))
+                .tracking(1.4)
+        }
+        .foregroundStyle(hot ? Theme.onAccent : Theme.textSecondary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 2)
+        .background(Capsule().fill(hot ? AnyShapeStyle(Theme.bust) : AnyShapeStyle(Color.white.opacity(0.07))))
+        .overlay(Capsule().strokeBorder(hot ? Color.clear : Color.white.opacity(0.14), lineWidth: 1))
     }
 
     /// A heart per life, filled or empty; as a number when there are too many
     /// to fit on a card.
     private var livesRow: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: compact ? 3 : 4) {
             if maxLives <= (compact ? 4 : 7) {
                 ForEach(0..<max(maxLives, 1), id: \.self) { i in
                     Image(systemName: i < lives ? "heart.fill" : "heart")
-                        .font(.caption2)
+                        .font(.system(size: compact ? 11 : 14, weight: .bold))
                         .foregroundStyle(i < lives ? Theme.bust : Theme.textTertiary)
+                        .shadow(color: i < lives ? Theme.bust.opacity(0.6) : .clear, radius: 3)
                 }
             } else {
                 Image(systemName: "heart.fill")
-                    .font(.caption2)
+                    .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Theme.bust)
                 Text("\(lives)/\(maxLives)")
-                    .font(OcheFont.label(11))
+                    .font(OcheFont.scoreDisplay(16))
                     .foregroundStyle(Theme.textPrimary)
             }
         }

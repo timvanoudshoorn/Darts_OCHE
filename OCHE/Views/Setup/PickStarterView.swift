@@ -176,11 +176,7 @@ struct PickStarterView: View {
 
     private func bigButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
-                .font(OcheFont.heading(21))
-                .frame(maxWidth: .infinity, minHeight: 56)
-                .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.accent))
-                .foregroundStyle(Theme.onAccent)
+            ActionKey(title: title.uppercased(), height: 56)
         }
         .buttonStyle(SquashButtonStyle())
     }

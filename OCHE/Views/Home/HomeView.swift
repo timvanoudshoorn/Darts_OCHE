@@ -96,13 +96,7 @@ struct HomeView: View {
             }
 
             NavigationLink(value: Route.modeSelect) {
-                Text("NEW GAME")
-                    .font(OcheFont.heading(24))
-                    .tracking(1)
-                    .frame(maxWidth: .infinity, minHeight: 60)
-                    .background(RoundedRectangle(cornerRadius: Corner.xl).fill(Theme.accent))
-                    .foregroundStyle(Theme.onAccent)
-                    .shadow(color: Theme.accent.opacity(0.3), radius: 14, y: 6)
+                ActionKey(title: "NEW GAME", systemImage: "chevron.right", height: 60)
             }
             .buttonStyle(SquashButtonStyle())
 

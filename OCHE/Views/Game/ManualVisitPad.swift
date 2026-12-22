@@ -134,17 +134,23 @@ struct ManualVisitPad: View {
                 if key == "⌫" {
                     Image(systemName: "delete.left.fill").font(.title3)
                 } else {
-                    Text(key).font(OcheFont.button(isOK ? 22 : 26))
+                    Text(key)
+                        .font(OcheFont.scoreDisplay(isOK ? 24 : 30))
+                        .tracking(isOK ? 2 : 0)
+                        .shadow(color: isOK ? Color.white.opacity(0.3) : Color.black.opacity(0.55), radius: 0, y: isOK ? 1 : 1.5)
+                        .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.16, d: 1, tx: 3, ty: 0))
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 46)
             .background(
                 RoundedRectangle(cornerRadius: Corner.md)
-                    .fill(isOK ? AnyShapeStyle(valid ? accent : accent.opacity(0.25))
+                    .fill(isOK ? AnyShapeStyle(LinearGradient(colors: [valid ? accent : accent.opacity(0.25), (valid ? accent : accent.opacity(0.25)).opacity(0.8)], startPoint: .top, endPoint: .bottom))
                                : AnyShapeStyle(LinearGradient(colors: [Theme.surfaceElevated, Theme.surface], startPoint: .top, endPoint: .bottom)))
             )
-            .overlay(RoundedRectangle(cornerRadius: Corner.md).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
-            .foregroundStyle(isOK ? Color.black : Theme.textPrimary)
+            .overlay(RoundedRectangle(cornerRadius: Corner.md).strokeBorder(Color.white.opacity(isOK ? 0.3 : 0.11), lineWidth: 1))
+            .padding(.bottom, 3)
+            .background(RoundedRectangle(cornerRadius: Corner.md).fill(Color.black.opacity(0.5)))
+            .foregroundStyle(isOK ? Theme.onAccent : Theme.textPrimary)
         }
         .buttonStyle(SquashButtonStyle())
         .disabled(isOK && !valid)
