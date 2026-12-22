@@ -147,6 +147,12 @@ jobs:
             sleep 6
             xcrun simctl io "$DEVICE_ID" screenshot "$RUNNER_TEMP/shots/$name.png"
           done
+          for mult in 2 3; do
+            xcrun simctl terminate "$DEVICE_ID" "$BUNDLE" || true
+            xcrun simctl launch "$DEVICE_ID" "$BUNDLE" -screenshotRoute x01 -screenshotMultiplier "$mult"
+            sleep 6
+            xcrun simctl io "$DEVICE_ID" screenshot "$RUNNER_TEMP/shots/x01_mult$mult.png"
+          done
           for variant in classic tavern broadcast felt; do
             for name in modeSelect x01 gameover; do
               xcrun simctl terminate "$DEVICE_ID" "$BUNDLE" || true

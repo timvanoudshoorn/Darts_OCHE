@@ -98,8 +98,10 @@ struct MultiplierSelector: View {
                         multiplier = mult
                     }
                 } label: {
-                    Text(mult.fullName)
-                        .font(OcheFont.button(18))
+                    Text(mult.fullName.uppercased())
+                        .font(OcheFont.scoreDisplay(19))
+                        .tracking(1.5)
+                        .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.16, d: 1, tx: 3, ty: 0))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity, minHeight: 40)
@@ -164,10 +166,27 @@ struct NumberPadButton: View {
                         }
                 }
 
+                // Rings behind the number, like the double and triple rings
+                // on the board: one for a double, two for a triple.
+                if customLabel == nil, !dart.isMiss, dart.multiplier != .single {
+                    Circle()
+                        .strokeBorder(baseColor.opacity(0.40), lineWidth: 1.5)
+                        .frame(width: 46, height: 46)
+                    if dart.multiplier == .triple {
+                        Circle()
+                            .strokeBorder(baseColor.opacity(0.40), lineWidth: 1.5)
+                            .frame(width: 36, height: 36)
+                    }
+                }
+
                 VStack(spacing: 2) {
                     Text(customLabel ?? "\(dart.value)")
-                        .font(OcheFont.button((customLabel?.count ?? 0) > 2 ? 19 : 25))
-                        .foregroundStyle(textColor)
+                        .font(OcheFont.scoreDisplay((customLabel?.count ?? 0) > 2 ? 21 : 31))
+                        .tracking((customLabel?.count ?? 0) > 2 ? 1.5 : 0)
+                        .foregroundStyle(LinearGradient(colors: [textColor, textColor.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+                        .shadow(color: .black.opacity(0.55), radius: 0, y: 1.5)
+                        // Leaning forward, like numbers on a scoreboard.
+                        .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.16, d: 1, tx: 3, ty: 0))
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
 
@@ -185,6 +204,12 @@ struct NumberPadButton: View {
                 }
             }
             .frame(height: 54)
+            // The edge of the key below it.
+            .background(
+                RoundedRectangle(cornerRadius: radius)
+                    .fill(Color.black.opacity(0.5))
+                    .offset(y: 3)
+            )
         }
         .buttonStyle(SquashButtonStyle())
         .scaleEffect(state == .checkout && pulse && !flat ? 1.06 : 1.0)

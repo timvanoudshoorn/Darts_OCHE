@@ -8,7 +8,11 @@ struct X01GameView: View {
     @EnvironmentObject private var settings: SettingsStore
     @Environment(\.dismiss) private var dismiss
 
+    #if DEBUG
+    @State private var multiplier: Multiplier = Multiplier(rawValue: UserDefaults.standard.integer(forKey: "screenshotMultiplier")) ?? .single
+    #else
     @State private var multiplier: Multiplier = .single
+    #endif
     @State private var popup: PopupEvent? = nil
     @State private var flashColor: Color? = nil
     @State private var showSettings = false
