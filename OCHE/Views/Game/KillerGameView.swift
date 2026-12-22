@@ -73,9 +73,9 @@ struct KillerGameView: View {
                 // Everyone is visible at once, no sideways scrolling: up to 4
                 // across, more players wrap onto a second row.
                 // Two big cards per row up to 4 players, four small ones after.
-                let compact = engine.players.count > 4
+                let compact = engine.players.count > 2
                 LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: compact ? 4 : 2),
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: engine.players.count <= 2 ? 2 : min(engine.players.count, 4)),
                     spacing: 8
                 ) {
                     ForEach(engine.players.indices, id: \.self) { i in
@@ -201,12 +201,11 @@ struct KillerGameView: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 ForEach(rivals, id: \.self) { i in
                     if let n = engine.assignedNumber(for: i) {
-                        HitMissButton(
-                            title: engine.players[i].name.uppercased(),
-                            subtitle: "HIT #\(n)",
-                            systemImage: "scope",
-                            tint: Theme.bust,
-                            height: 56
+                        RivalKey(
+                            name: engine.players[i].name,
+                            number: n,
+                            lives: engine.lives(for: i),
+                            maxLives: engine.maxLives
                         ) {
                             handleThrow(Dart(value: n, multiplier: multiplier))
                             multiplier = .single
@@ -466,5 +465,69 @@ struct KillerCard: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(lives) of \(maxLives) lives")
+    }
+}
+
+/// A rival to shoot at: their number in rings, their name and their hearts on
+/// dark glass with a red edge. Tapping it throws the chosen multiplier at them.
+struct RivalKey: View {
+    var name: String
+    var number: Int
+    var lives: Int
+    var maxLives: Int
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                ZStack {
+                    Circle().fill(RadialGradient(colors: [Theme.bust.opacity(0.35), .clear], center: .center, startRadius: 1, endRadius: 26))
+                    Circle().strokeBorder(Theme.bust.opacity(0.7), lineWidth: 2)
+                    Circle().strokeBorder(Theme.bust.opacity(0.3), lineWidth: 1.5).padding(5)
+                    Text("\(number)")
+                        .font(OcheFont.scoreDisplay(22))
+                        .foregroundStyle(Theme.textPrimary)
+                        .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.16, d: 1, tx: 2, ty: 0))
+                }
+                .frame(width: 46, height: 46)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name.uppercased())
+                        .font(OcheFont.scoreDisplay(20))
+                        .tracking(1.5)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.16, d: 1, tx: 2, ty: 0))
+                    HStack(spacing: 2) {
+                        if maxLives <= 5 {
+                            ForEach(0..<max(maxLives, 1), id: \.self) { i in
+                                Image(systemName: i < lives ? "heart.fill" : "heart")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(i < lives ? Theme.bust : Theme.textTertiary)
+                            }
+                        } else {
+                            Image(systemName: "heart.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.bust)
+                            Text("\(lives)/\(maxLives)").font(OcheFont.label(11)).foregroundStyle(Theme.textSecondary)
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "scope")
+                    .symbolFont(18, weight: .bold)
+                    .foregroundStyle(Theme.bust)
+            }
+            .foregroundStyle(Theme.textPrimary)
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 62)
+            .background(
+                RoundedRectangle(cornerRadius: Corner.lg, style: .continuous)
+                    .fill(LinearGradient(colors: [Theme.bust.opacity(0.28), Theme.bust.opacity(0.08)], startPoint: .top, endPoint: .bottom))
+            )
+            .overlay(RoundedRectangle(cornerRadius: Corner.lg, style: .continuous).strokeBorder(Theme.bust.opacity(0.65), lineWidth: 1.5))
+            .padding(.bottom, 3)
+            .background(RoundedRectangle(cornerRadius: Corner.lg, style: .continuous).fill(Color.black.opacity(0.5)))
+        }
+        .buttonStyle(SquashButtonStyle())
+        .accessibilityLabel("Hit \(name), number \(number), \(lives) lives")
     }
 }

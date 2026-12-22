@@ -58,9 +58,12 @@ struct GameTopBar: View {
             Color.clear.frame(width: 44, height: 44)
 
             VStack(spacing: 0) {
-                Text(title)
-                    .font(OcheFont.heading(21))
-                    .foregroundStyle(accent)
+                Text(title.uppercased())
+                    .font(OcheFont.scoreDisplay(26))
+                    .tracking(2.5)
+                    .foregroundStyle(LinearGradient(colors: [accent, accent.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+                    .shadow(color: accent.opacity(0.35), radius: 8)
+                    .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.16, d: 1, tx: 3, ty: 0))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                 if let subtitle {

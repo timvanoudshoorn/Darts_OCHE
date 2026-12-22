@@ -176,9 +176,31 @@ struct AmbientBackground: View {
                 .ignoresSafeArea()
 
             RadialGradient(
-                colors: [Theme.accent.opacity(0.10), .clear],
-                center: .top, startRadius: 10, endRadius: 420
+                colors: [Theme.accent.opacity(0.14), .clear],
+                center: .top, startRadius: 10, endRadius: 460
             )
+            .ignoresSafeArea()
+
+            // A huge dartboard, barely there: rings and wires fading out
+            // towards the bottom.
+            Canvas { ctx, size in
+                let c = CGPoint(x: size.width * 0.5, y: size.height * 0.30)
+                let r = size.width * 1.05
+                let line = GraphicsContext.Shading.color(Theme.accent.opacity(0.07))
+                for f in [1.0, 0.86, 0.56, 0.50, 0.12] {
+                    let rect = CGRect(x: c.x - r * f, y: c.y - r * f, width: r * f * 2, height: r * f * 2)
+                    ctx.stroke(Path(ellipseIn: rect), with: line, lineWidth: f > 0.9 ? 2 : 1)
+                }
+                for i in 0..<20 {
+                    let a = Double(i) / 20 * 2 * .pi + .pi / 20
+                    var p = Path()
+                    p.move(to: CGPoint(x: c.x + cos(a) * r * 0.12, y: c.y + sin(a) * r * 0.12))
+                    p.addLine(to: CGPoint(x: c.x + cos(a) * r * 0.86, y: c.y + sin(a) * r * 0.86))
+                    ctx.stroke(p, with: line, lineWidth: 1)
+                }
+            }
+            .mask(LinearGradient(colors: [.white, .white.opacity(0.0)], startPoint: .top, endPoint: .bottom))
+            .allowsHitTesting(false)
             .ignoresSafeArea()
         }
     }

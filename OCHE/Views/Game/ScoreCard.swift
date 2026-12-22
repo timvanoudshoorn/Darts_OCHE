@@ -265,23 +265,32 @@ struct DartsThisTurnView: View {
         HStack(spacing: 8) {
             ForEach(0..<3, id: \.self) { i in
                 let dart = i < darts.count ? darts[i] : nil
+                let tone = dart.map { $0.isMiss ? Theme.textTertiary : $0.multiplier.color } ?? Color.white
                 ZStack {
                     if let dart {
                         RoundedRectangle(cornerRadius: 12)
-                            .fill(Theme.surfaceElevated)
+                            .fill(LinearGradient(colors: [tone.opacity(0.26), tone.opacity(0.06)], startPoint: .top, endPoint: .bottom))
+                        RoundedRectangle(cornerRadius: 12)
+                            .strokeBorder(tone.opacity(0.55), lineWidth: 1.5)
                         Text(dart.label)
-                            .font(OcheFont.button(20))
+                            .font(OcheFont.scoreDisplay(26))
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
                             .padding(.horizontal, 2)
-                            .foregroundStyle(dart.isMiss ? Theme.textTertiary : dart.multiplier.color)
+                            .foregroundStyle(dart.isMiss ? Theme.textTertiary : Theme.textPrimary)
+                            .shadow(color: .black.opacity(0.5), radius: 0, y: 1.5)
+                            .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.16, d: 1, tx: 3, ty: 0))
                     } else {
                         RoundedRectangle(cornerRadius: 12)
-                            .strokeBorder(Color.white.opacity(0.10), lineWidth: 1.5)
+                            .strokeBorder(Color.white.opacity(0.12), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                        Text("\(i + 1)")
+                            .font(OcheFont.scoreDisplay(22))
+                            .foregroundStyle(Color.white.opacity(0.16))
+                            .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.16, d: 1, tx: 3, ty: 0))
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .frame(height: 42)
+                .frame(height: 46)
             }
         }
         .accessibilityElement(children: .ignore)
