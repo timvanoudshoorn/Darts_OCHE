@@ -13,6 +13,7 @@ enum Route: Hashable, Codable {
     case dailySetup(DailyChallenge)
     #if DEBUG
     case screenshotGameOver
+    case screenshotKillerLive
     #endif
 }
 

@@ -27,8 +27,27 @@ enum ScreenshotRoute {
             config.startingScore = 501
             return .play(.standard, config)
         case "gameover": return .screenshotGameOver
+        case "killerlive": return .screenshotKillerLive
         default: return nil
         }
+    }
+
+    /// Killer after the claims: Tim is a Killer and is about to hunt, Roan has
+    /// one life, Sam none.
+    static func killerLive() -> some View {
+        let players = [GamePlayer(name: "Tim"), GamePlayer(name: "Roan"), GamePlayer(name: "Sam")]
+        var config = GameLaunchConfig()
+        config.players = players
+        let engine = KillerEngine(players: players, startingLives: 3)
+        for n in [20, 19, 18] { _ = engine.throwAssignmentDart(Dart(value: n, multiplier: .single)) }
+        _ = engine.throwDart(Dart(value: 20, multiplier: .triple))
+        _ = engine.throwDart(.miss)
+        _ = engine.throwDart(.miss)
+        _ = engine.throwDart(Dart(value: 19, multiplier: .single))
+        _ = engine.throwDart(.miss)
+        _ = engine.throwDart(.miss)
+        for _ in 0..<3 { _ = engine.throwDart(.miss) }
+        return KillerGameView(config: config, engine: engine)
     }
 
     /// A finished 501 match with made-up darts, for the end screen.

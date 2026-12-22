@@ -59,7 +59,7 @@ struct KillerGameView: View {
 
             VStack(spacing: 12) {
                 GameTopBar(
-                    title: engine.phase == .assignment ? "Bull-Off" : "Killer",
+                    title: "Killer",
                     subtitle: "\(engine.currentPlayer.name)'s turn",
                     accent: accent,
                     canUndo: engine.canUndo,

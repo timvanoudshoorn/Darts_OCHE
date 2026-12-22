@@ -39,6 +39,8 @@ struct RootView: View {
                 #if DEBUG
                 case .screenshotGameOver:
                     ScreenshotRoute.gameOver()
+                case .screenshotKillerLive:
+                    ScreenshotRoute.killerLive()
                 #endif
                 }
             }
