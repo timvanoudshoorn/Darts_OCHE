@@ -415,9 +415,12 @@ struct KillerCard: View {
     private var numberDisc: some View {
         let d: CGFloat = compact ? 50 : 70
         return ZStack {
-            Circle().fill(RadialGradient(colors: [tone.opacity(isLive ? 0.30 : 0.16), .clear], center: .center, startRadius: 2, endRadius: d * 0.6))
-            Circle().strokeBorder(tone.opacity(0.55), lineWidth: 2)
-            Circle().strokeBorder(tone.opacity(0.22), lineWidth: 2).padding(compact ? 5 : 7)
+            // Only the player on turn gets colour; the others stay neutral.
+            if isActive {
+                Circle().fill(RadialGradient(colors: [tone.opacity(0.22), .clear], center: .center, startRadius: 2, endRadius: d * 0.6))
+            }
+            Circle().strokeBorder(isActive ? tone.opacity(0.7) : Color.white.opacity(0.16), lineWidth: 2)
+            Circle().strokeBorder(isActive ? tone.opacity(0.3) : Color.white.opacity(0.07), lineWidth: 2).padding(compact ? 5 : 7)
             Text(number.map { "\($0)" } ?? "?")
                 .font(OcheFont.scoreDisplay(compact ? 30 : 44))
                 .foregroundStyle(LinearGradient(colors: [Theme.textPrimary, Theme.textPrimary.opacity(0.7)], startPoint: .top, endPoint: .bottom))
@@ -452,8 +455,7 @@ struct KillerCard: View {
                     Image(systemName: i < lives ? "heart.fill" : "heart")
                         .font(.system(size: compact ? 11 : 14, weight: .bold))
                         .foregroundStyle(i < lives ? Theme.bust : Theme.textTertiary)
-                        .shadow(color: i < lives ? Theme.bust.opacity(0.6) : .clear, radius: 3)
-                }
+                                        }
             } else {
                 Image(systemName: "heart.fill")
                     .font(.system(size: 13, weight: .bold))

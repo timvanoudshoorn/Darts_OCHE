@@ -166,19 +166,6 @@ struct NumberPadButton: View {
                         }
                 }
 
-                // Rings behind the number, like the double and triple rings
-                // on the board: one for a double, two for a triple.
-                if customLabel == nil, !dart.isMiss, dart.multiplier != .single {
-                    Circle()
-                        .strokeBorder(baseColor.opacity(0.40), lineWidth: 1.5)
-                        .frame(width: 46, height: 46)
-                    if dart.multiplier == .triple {
-                        Circle()
-                            .strokeBorder(baseColor.opacity(0.40), lineWidth: 1.5)
-                            .frame(width: 36, height: 36)
-                    }
-                }
-
                 VStack(spacing: 2) {
                     Text(customLabel ?? "\(dart.value)")
                         .font(OcheFont.scoreDisplay((customLabel?.count ?? 0) > 2 ? 21 : 31))

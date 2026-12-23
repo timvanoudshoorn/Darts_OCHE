@@ -37,7 +37,7 @@ struct ActionKey: View {
                 .fill(tint)
                 .overlay(RoundedRectangle(cornerRadius: Corner.xl, style: .continuous).fill(Color.black.opacity(0.5)))
         }
-        .shadow(color: tint.opacity(0.28), radius: 14, y: 6)
+        .shadow(color: tint.opacity(0.12), radius: 8, y: 4)
     }
 
     private var face: some View {
@@ -47,14 +47,6 @@ struct ActionKey: View {
             .overlay {
                 shape
                     .fill(LinearGradient(colors: [Color.white.opacity(0.3), Color.white.opacity(0)], startPoint: .top, endPoint: .center))
-            }
-            .overlay(alignment: .trailing) {
-                // Board rings cut off by the right edge.
-                ZStack {
-                    Circle().strokeBorder(Theme.onAccent.opacity(0.10), lineWidth: 5).frame(width: height * 1.7)
-                    Circle().strokeBorder(Theme.onAccent.opacity(0.10), lineWidth: 5).frame(width: height * 1.05)
-                }
-                .offset(x: height * 0.55)
             }
             .overlay(shape.strokeBorder(Color.white.opacity(0.3), lineWidth: 1).padding(0.5))
             .clipShape(shape)

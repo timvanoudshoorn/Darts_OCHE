@@ -83,10 +83,10 @@ struct HomeView: View {
 
             if matches.isEmpty {
                 VStack(spacing: 2) {
-                    Text("Step up to the oche")
+                    Text("Nothing thrown yet")
                         .font(OcheFont.heading(26))
                         .foregroundStyle(Theme.textPrimary)
-                    Text("Ten games, one board.")
+                    Text("Start a game to fill the board.")
                         .font(OcheFont.body(15))
                         .foregroundStyle(Theme.textSecondary)
                 }

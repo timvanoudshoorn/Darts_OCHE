@@ -176,7 +176,7 @@ struct AmbientBackground: View {
                 .ignoresSafeArea()
 
             RadialGradient(
-                colors: [Theme.accent.opacity(0.14), .clear],
+                colors: [Theme.accent.opacity(0.10), .clear],
                 center: .top, startRadius: 10, endRadius: 460
             )
             .ignoresSafeArea()
@@ -195,7 +195,7 @@ private struct GhostBoard: View {
         Canvas { ctx, size in
             let c = CGPoint(x: size.width * 0.5, y: size.height * 0.30)
             let r: CGFloat = size.width * 1.05
-            let line = GraphicsContext.Shading.color(Theme.accent.opacity(0.07))
+            let line = GraphicsContext.Shading.color(Theme.accent.opacity(0.035))
             let factors: [CGFloat] = [1.0, 0.86, 0.56, 0.50, 0.12]
             for f in factors {
                 let d: CGFloat = r * f
