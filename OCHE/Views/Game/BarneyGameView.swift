@@ -152,10 +152,10 @@ struct BarneyGameView: View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
                 if engine.target == 25 {
-                    HitMissButton(title: "BULL", subtitle: "1 point", tint: accent) { handle(Dart(value: 25)) }
+                    HitMissButton(title: "BULL", subtitle: "1 point", tint: Theme.color(for: .single)) { handle(Dart(value: 25)) }
                     HitMissButton(title: "D-BULL", subtitle: "2 points", tint: Theme.double) { handle(Dart(value: 25, multiplier: .double)) }
                 } else {
-                    HitMissButton(title: "SINGLE", subtitle: "1 point", rings: 1, tint: accent) { handle(Dart(value: engine.target)) }
+                    HitMissButton(title: "SINGLE", subtitle: "1 point", rings: 1, tint: Theme.color(for: .single)) { handle(Dart(value: engine.target)) }
                     HitMissButton(title: "DOUBLE", subtitle: "2 points", rings: 2, tint: Theme.double) { handle(Dart(value: engine.target, multiplier: .double)) }
                     HitMissButton(title: "TRIPLE", subtitle: "3 points", rings: 3, tint: Theme.triple) { handle(Dart(value: engine.target, multiplier: .triple)) }
                 }

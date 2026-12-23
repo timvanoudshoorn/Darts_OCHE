@@ -168,8 +168,8 @@ struct NumberPadButton: View {
 
                 VStack(spacing: 2) {
                     Text(customLabel ?? "\(dart.value)")
-                        .font(OcheFont.scoreDisplay((customLabel?.count ?? 0) > 2 ? 21 : 31))
-                        .tracking((customLabel?.count ?? 0) > 2 ? 1.5 : 0)
+                        .font(OcheFont.scoreDisplay((customLabel?.count ?? 0) > 3 ? 21 : 31))
+                        .tracking((customLabel?.count ?? 0) > 3 ? 1.5 : 0)
                         .foregroundStyle(LinearGradient(colors: [textColor, textColor.opacity(0.7)], startPoint: .top, endPoint: .bottom))
                         .shadow(color: .black.opacity(0.55), radius: 0, y: 1.5)
                         // Leaning forward, like numbers on a scoreboard.
@@ -223,7 +223,7 @@ struct NumberPadButton: View {
         case .checkout: return baseColor
         case .bust: return Theme.bust.opacity(0.10)
         case .near: return Theme.near.opacity(0.14)
-        case .target: return accent.opacity(0.16)
+        case .target: return accent.opacity(0.06)
         case .normal: return .clear
         }
     }
@@ -233,14 +233,14 @@ struct NumberPadButton: View {
         case .checkout: return Color.clear
         case .bust: return Theme.bust.opacity(0.45)
         case .near: return Theme.near
-        case .target: return accent
+        case .target: return accent.opacity(0.45)
         case .normal: return Color.white.opacity(0.11)
         }
     }
 
     private var borderWidth: CGFloat {
         switch state {
-        case .target: return 2
+        case .target: return 1.5
         case .near: return 1.5
         default: return 1
         }

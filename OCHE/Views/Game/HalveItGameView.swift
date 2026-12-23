@@ -205,7 +205,8 @@ struct HalveItGameView: View {
 
     private func numberButton(_ n: Int, _ mult: Multiplier) -> some View {
         let dart = Dart(value: n, multiplier: mult)
-        return NumberPadButton(dart: dart, state: cellState(dart), accent: accent) {
+        let label = mult == .single ? "\(n)" : (mult == .double ? "D\(n)" : "T\(n)")
+        return NumberPadButton(dart: dart, state: cellState(dart), accent: accent, customLabel: label) {
             handleThrow(dart)
         }
         .frame(maxWidth: .infinity)

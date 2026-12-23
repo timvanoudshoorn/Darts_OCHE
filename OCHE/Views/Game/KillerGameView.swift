@@ -144,7 +144,7 @@ struct KillerGameView: View {
         return LazyVGrid(columns: columns, spacing: 8) {
             ForEach(available, id: \.self) { n in
                 let dart = Dart(value: n, multiplier: .single)
-                NumberPadButton(dart: dart, state: .target, accent: accent) {
+                NumberPadButton(dart: dart, state: .normal, accent: accent) {
                     handleThrow(dart)
                 }
             }
@@ -157,7 +157,7 @@ struct KillerGameView: View {
         let ownNumber = engine.assignedNumber(for: engine.currentPlayerIndex) ?? 0
         return VStack(spacing: 8) {
             HStack(spacing: 8) {
-                HitMissButton(title: "SINGLE", subtitle: "+1 life", rings: 1, tint: Theme.green, height: 72) {
+                HitMissButton(title: "SINGLE", subtitle: "+1 life", rings: 1, tint: Theme.color(for: .single), height: 72) {
                     handleThrow(Dart(value: ownNumber, multiplier: .single))
                 }
                 HitMissButton(title: "DOUBLE", subtitle: "+2 lives", rings: 2, tint: Theme.double, height: 72) {
@@ -188,7 +188,7 @@ struct KillerGameView: View {
                         title: m == .single ? "SINGLE" : (m == .double ? "DOUBLE" : "TRIPLE"),
                         subtitle: lives == 1 ? "-1 life" : "-\(lives) lives",
                         rings: lives,
-                        tint: m == .single ? Theme.green : Theme.color(for: m),
+                        tint: Theme.color(for: m),
                         filled: multiplier == m,
                         height: 72
                     ) {

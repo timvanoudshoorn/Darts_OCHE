@@ -119,12 +119,17 @@ struct DoublesGameView: View {
                 }
 
                 if config.dailyKey == nil {
+                    // Neutral while there is nothing to finish: a faded lime
+                    // key reads as broken rather than disabled.
                     Button(action: finish) {
-                        ActionKey(title: "FINISH", height: 48)
+                        if engine.dartLog.isEmpty {
+                            GhostKey(title: "FINISH", height: 48)
+                        } else {
+                            ActionKey(title: "FINISH", height: 48)
+                        }
                     }
                     .buttonStyle(SquashButtonStyle())
                     .disabled(engine.dartLog.isEmpty)
-                    .opacity(engine.dartLog.isEmpty ? 0.4 : 1)
                 }
             }
             .padding(16)

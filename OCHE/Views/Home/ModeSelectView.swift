@@ -3,9 +3,8 @@ import SwiftUI
 /// The full game-mode list, reached from "New Game" on the home screen.
 ///
 /// One thing is loud: today's challenge, in the brand colour. The games sit
-/// in two columns per category, each tile in its own colour, so the list is
-/// half as tall as a column of wide rows and a game is found by its colour
-/// and icon.
+/// in two columns per category on neutral tiles, so the list is half as tall
+/// as a column of wide rows and the challenge banner stays the one accent.
 struct ModeSelectView: View {
     @State private var appeared = false
 
@@ -25,7 +24,7 @@ struct ModeSelectView: View {
                     header("Tournament")
                     NavigationLink(value: Route.tournament) {
                         HStack(spacing: 12) {
-                            icon("trophy.fill", color: Theme.accent)
+                            icon("trophy.fill", color: Theme.textPrimary)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text("Knockout")
                                     .font(OcheFont.heading(18))
@@ -135,7 +134,7 @@ struct ModeSelectView: View {
     }
 }
 
-/// A game as a tile: its colour and icon, the name, one line on what it is,
+/// A game as a tile: its icon, the name, one line on what it is,
 /// and how many players it takes.
 struct ModeTile: View {
     let mode: GameMode
@@ -152,10 +151,9 @@ struct ModeTile: View {
             HStack(alignment: .top) {
                 Image(systemName: mode.icon)
                     .symbolFont(18, weight: .bold)
-                    .foregroundStyle(mode.accentColor)
+                    .foregroundStyle(Theme.textPrimary)
                     .frame(width: 40, height: 40)
-                    .background(RoundedRectangle(cornerRadius: Corner.md).fill(mode.accentColor.opacity(0.18)))
-                    .overlay(RoundedRectangle(cornerRadius: Corner.md).strokeBorder(mode.accentColor.opacity(0.35), lineWidth: 1))
+                    .background(RoundedRectangle(cornerRadius: Corner.md).fill(Color.white.opacity(0.07)))
                 Spacer(minLength: 4)
                 HStack(spacing: 3) {
                     Image(systemName: "person.2.fill")
@@ -183,20 +181,6 @@ struct ModeTile: View {
         }
         .padding(Spacing.md)
         .frame(maxWidth: .infinity, minHeight: wide ? 96 : 124, alignment: .topLeading)
-        .background(alignment: .bottomTrailing) {
-            // The game's icon, large and faint, like a stamp in the corner.
-            Image(systemName: mode.icon)
-                .font(.system(size: 78, weight: .black))
-                .foregroundStyle(mode.accentColor.opacity(0.06))
-                .rotationEffect(.degrees(-12))
-                .offset(x: 14, y: 18)
-                .accessibilityHidden(true)
-        }
-        .background(
-            LinearGradient(colors: [mode.accentColor.opacity(0.20), .clear],
-                           startPoint: .topLeading, endPoint: .center)
-                .clipShape(RoundedRectangle(cornerRadius: Corner.xl))
-        )
         .clipShape(RoundedRectangle(cornerRadius: Corner.xl))
         .cardStyle(cornerRadius: Corner.xl)
         .accessibilityElement(children: .ignore)

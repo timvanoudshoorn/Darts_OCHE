@@ -121,14 +121,12 @@ struct HomeView: View {
     /// spins into place when the app opens.
     private var heroBoard: some View {
         Dartboard()
-            .overlay(Circle().strokeBorder(Theme.accent.opacity(0.55), lineWidth: 2).padding(-7))
-            .overlay(Circle().strokeBorder(Theme.accent.opacity(0.16), lineWidth: 1).padding(-17))
             .shadow(color: .black.opacity(0.6), radius: 18, y: 12)
             .rotationEffect(.degrees(boardLanded ? 0 : -54))
             .scaleEffect(boardLanded ? 1 : 0.88)
             .background(
                 Circle()
-                    .fill(Theme.accent.opacity(0.24))
+                    .fill(Theme.accent.opacity(0.12))
                     .blur(radius: 48)
             )
             .padding(18)
