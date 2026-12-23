@@ -13,8 +13,8 @@ struct Dartboard: View {
     /// Around the Clock: segments already completed by the active player,
     /// dimmed/highlighted in green. `25` represents Bull.
     var completedSegments: Set<Int> = []
-    /// Around the Clock: the active player's current target — highlighted
-    /// with a gold ring. `25` represents Bull.
+    /// The number to aim at: lit up while the rest of the face is shaded.
+    /// `25` represents Bull.
     var targetSegment: Int? = nil
 
     /// Killer: segments claimed by a player, tinted in that player's colour.
@@ -49,7 +49,12 @@ struct Dartboard: View {
                     drawBoard(context: context, center: center, r: r)
                     drawAroundClockOverlays(context: context, center: center, r: r)
                     drawOwnerOverlays(context: context, center: center, r: r)
+                    drawSisal(context: context, center: center, r: r)
+                    drawWires(context: context, center: center, r: r)
+                    drawTarget(context: context, center: center, r: r)
                 }
+                // Lifts the board off the screen.
+                .shadow(color: .black.opacity(0.55), radius: r * 0.07, y: r * 0.05)
 
                 ForEach(Array(Self.segmentOrder.enumerated()), id: \.offset) { index, value in
                     // Fixed-size (not Dynamic Type): these are board geometry.
@@ -61,8 +66,8 @@ struct Dartboard: View {
                                 .frame(width: r * 0.19, height: r * 0.19)
                         }
                         Text("\(value)")
-                            .font(.system(size: max(9, r * 0.115), weight: .bold, design: .default))
-                            .foregroundStyle(owner == nil ? Color.white : Theme.background)
+                            .font(.custom("Rajdhani-Bold", fixedSize: max(10, r * 0.14)))
+                            .foregroundStyle(owner != nil ? Theme.background : (value == targetSegment ? Theme.accent : Color(hex: 0xD9D6CC)))
                     }
                     .position(point(center: center, radius: r * numberRadius, angle: angle(for: index, offsetDeg: 0)))
                     .accessibilityHidden(true)
@@ -87,17 +92,24 @@ struct Dartboard: View {
 
     // MARK: Drawing
 
+    /// The bezel, the number ring and the coloured sisal.
     private func drawBoard(context: GraphicsContext, center: CGPoint, r: CGFloat) {
-        // Thin outer edge, then the black number ring.
-        context.fill(Path(ellipseIn: rect(center: center, radius: r)), with: .color(Theme.surfaceElevated))
-        context.fill(Path(ellipseIn: rect(center: center, radius: r * rimOuter)), with: .color(Color(hex: 0x0A0A0A)))
+        // Steel bezel, lit from the top left.
+        let bezel = Gradient(colors: [Color(hex: 0x8D929C), Color(hex: 0x2A2D34), Color(hex: 0x55595F), Color(hex: 0x17191E)])
+        context.fill(
+            Path(ellipseIn: rect(center: center, radius: r)),
+            with: .linearGradient(bezel,
+                                  startPoint: CGPoint(x: center.x - r * 0.7, y: center.y - r * 0.7),
+                                  endPoint: CGPoint(x: center.x + r * 0.7, y: center.y + r * 0.7))
+        )
+        context.fill(Path(ellipseIn: rect(center: center, radius: r * rimOuter)), with: .color(Color(hex: 0x0C0C0D)))
 
         for index in 0..<20 {
             // 20 is a black wedge with red rings; neighbours alternate
-            // white with green rings.
+            // cream with green rings.
             let isLight = index % 2 != 0
-            let singleColor: Color = isLight ? Color(hex: 0xF6F3EA) : Color(hex: 0x0E0E0E)
-            let ringColor: Color = isLight ? Color(hex: 0x2E9B55) : Color(hex: 0xC63A35)
+            let singleColor: Color = isLight ? Color(hex: 0xE8DEC3) : Color(hex: 0x171614)
+            let ringColor: Color = isLight ? Color(hex: 0x1F8F58) : Color(hex: 0xC93B31)
             let start = angle(for: index, offsetDeg: -9)
             let end = angle(for: index, offsetDeg: 9)
 
@@ -107,37 +119,89 @@ struct Dartboard: View {
             context.fill(wedge(center: center, innerR: r * bullOuter, outerR: r * tripleInner, start: start, end: end), with: .color(singleColor))
         }
 
-        context.fill(Path(ellipseIn: rect(center: center, radius: r * bullOuter)), with: .color(Color(hex: 0x2E9B55)))
-        context.fill(Path(ellipseIn: rect(center: center, radius: r * bullInner)), with: .color(Color(hex: 0xC63A35)))
-
-        for index in 0..<20 {
-            let a = angle(for: index, offsetDeg: -9)
-            var divider = Path()
-            divider.move(to: point(center: center, radius: r * bullOuter, angle: a))
-            divider.addLine(to: point(center: center, radius: r * doubleOuter, angle: a))
-            context.stroke(divider, with: .color(.black.opacity(0.55)), lineWidth: max(0.5, r * 0.004))
-        }
+        context.fill(Path(ellipseIn: rect(center: center, radius: r * bullOuter)), with: .color(Color(hex: 0x1F8F58)))
+        context.fill(Path(ellipseIn: rect(center: center, radius: r * bullInner)), with: .color(Color(hex: 0xC93B31)))
     }
 
-    /// Draws Around the Clock highlight overlays: completed segments tinted
-    /// green, and the active target ringed in gold (Theme.amber).
+    /// Bristle grain and a soft light from the top left, so the face reads as
+    /// sisal and not as flat paint.
+    private func drawSisal(context: GraphicsContext, center: CGPoint, r: CGFloat) {
+        let face: CGFloat = r * doubleOuter
+        if r > 70 {
+            var rng = SeededGenerator(seed: 180)
+            let dot: CGFloat = max(0.7, r * 0.006)
+            var dark = Path()
+            var light = Path()
+            for i in 0..<900 {
+                let radius: CGFloat = face * CGFloat(Double.random(in: 0...1, using: &rng).squareRoot())
+                let a: CGFloat = CGFloat(Double.random(in: 0..<(2 * Double.pi), using: &rng))
+                let box = CGRect(x: center.x + radius * cos(a), y: center.y + radius * sin(a), width: dot, height: dot)
+                if i % 2 == 0 {
+                    dark.addEllipse(in: box)
+                } else {
+                    light.addEllipse(in: box)
+                }
+            }
+            context.fill(dark, with: .color(Color.black.opacity(0.22)))
+            context.fill(light, with: .color(Color.white.opacity(0.10)))
+        }
+
+        let lamp = Gradient(colors: [Color.white.opacity(0.14), Color.clear, Color.black.opacity(0.32)])
+        context.fill(
+            Path(ellipseIn: rect(center: center, radius: face)),
+            with: .radialGradient(lamp,
+                                  center: CGPoint(x: center.x - r * 0.28, y: center.y - r * 0.34),
+                                  startRadius: 0, endRadius: r * 1.15)
+        )
+    }
+
+    /// The steel spider: every ring and spoke, with a shadow under the wire.
+    private func drawWires(context: GraphicsContext, center: CGPoint, r: CGFloat) {
+        var spider = Path()
+        for f in [bullInner, bullOuter, tripleInner, tripleOuter, doubleInner, doubleOuter] {
+            spider.addEllipse(in: rect(center: center, radius: r * f))
+        }
+        for index in 0..<20 {
+            let a = angle(for: index, offsetDeg: -9)
+            spider.move(to: point(center: center, radius: r * bullOuter, angle: a))
+            spider.addLine(to: point(center: center, radius: r * doubleOuter, angle: a))
+        }
+        let width: CGFloat = max(0.6, r * 0.007)
+        let under = spider.applying(CGAffineTransform(translationX: width * 0.6, y: width * 0.8))
+        context.stroke(under, with: .color(Color.black.opacity(0.55)), lineWidth: width)
+        context.stroke(spider, with: .color(Color(hex: 0xC4C8CE).opacity(0.85)), lineWidth: width)
+
+        // The wire ring that carries the numbers.
+        context.stroke(Path(ellipseIn: rect(center: center, radius: r * 0.785)),
+                       with: .color(Color.white.opacity(0.16)), lineWidth: width)
+    }
+
+    /// The number to aim at: everything else steps back and its wedge gets a
+    /// lime edge.
+    private func drawTarget(context: GraphicsContext, center: CGPoint, r: CGFloat) {
+        guard let target = targetSegment else { return }
+        let lineWidth: CGFloat = max(2, r * 0.022)
+        var shape: Path
+        if target == 25 {
+            shape = Path(ellipseIn: rect(center: center, radius: r * bullOuter))
+        } else {
+            guard let index = Self.segmentOrder.firstIndex(of: target) else { return }
+            shape = wedge(center: center, innerR: r * bullOuter, outerR: r * doubleOuter,
+                          start: angle(for: index, offsetDeg: -9), end: angle(for: index, offsetDeg: 9))
+        }
+        var shade = Path(ellipseIn: rect(center: center, radius: r * doubleOuter))
+        shade.addPath(shape)
+        context.fill(shade, with: .color(Color.black.opacity(0.45)), style: FillStyle(eoFill: true))
+        context.stroke(shape, with: .color(Theme.accent), lineWidth: lineWidth)
+    }
+
+    /// Around the Clock: completed segments tinted green.
     private func drawAroundClockOverlays(context: GraphicsContext, center: CGPoint, r: CGFloat) {
         for value in completedSegments where value != 25 {
             guard let index = Self.segmentOrder.firstIndex(of: value) else { continue }
             let start = angle(for: index, offsetDeg: -9)
             let end = angle(for: index, offsetDeg: 9)
             context.fill(wedge(center: center, innerR: r * bullOuter, outerR: r * doubleOuter, start: start, end: end), with: .color(Theme.green.opacity(0.35)))
-        }
-
-        if let target = targetSegment, target != 25, let index = Self.segmentOrder.firstIndex(of: target) {
-            let start = angle(for: index, offsetDeg: -9)
-            let end = angle(for: index, offsetDeg: 9)
-            let path = wedge(center: center, innerR: r * bullOuter, outerR: r * doubleOuter, start: start, end: end)
-            context.stroke(path, with: .color(Theme.amber), lineWidth: max(2, r * 0.02))
-        }
-
-        if targetSegment == 25 {
-            context.stroke(Path(ellipseIn: rect(center: center, radius: r * tripleInner)), with: .color(Theme.amber), lineWidth: max(2, r * 0.02))
         }
 
         if completedSegments.contains(25) {
@@ -263,9 +327,10 @@ struct DartMarker: View {
     var body: some View {
         Circle()
             .fill(dart.isMiss ? Theme.textTertiary : dart.multiplier.color)
-            .frame(width: max(8, r * 0.07), height: max(8, r * 0.07))
-            .overlay(Circle().stroke(Color.black.opacity(0.6), lineWidth: 1.5))
-            .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+            .frame(width: max(9, r * 0.085), height: max(9, r * 0.085))
+            .overlay(Circle().stroke(Color.black.opacity(0.75), lineWidth: 2))
+            .overlay(Circle().fill(Color.white).frame(width: max(3, r * 0.028), height: max(3, r * 0.028)))
+            .shadow(color: .black.opacity(0.6), radius: 2, x: 2, y: 3)
             .scaleEffect(appeared ? 1 : 2.6)
             .opacity(appeared ? 1 : 0)
             .position(position())
