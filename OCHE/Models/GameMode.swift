@@ -54,7 +54,7 @@ enum GameMode: String, CaseIterable, Identifiable, Codable {
         case .aroundTheClock: return "Race from 1 to 20 (+ Bull)"
         case .standard: return "170 to 701 · Double-out"
         case .cricket: return "15-20 + Bull, close & score"
-        case .countUp: return "Highest score over N rounds"
+        case .countUp: return "Most points after the last round"
         case .killer: return "Last player standing"
         case .halveIt: return "Hit the target or lose half"
         case .practice170: return "WDA team checkout drill"

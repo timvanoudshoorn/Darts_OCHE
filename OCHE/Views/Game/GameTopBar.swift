@@ -76,6 +76,7 @@ struct GameTopBar: View {
                 }
             }
             .frame(maxWidth: .infinity)
+            .padding(.horizontal, 6)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
 
