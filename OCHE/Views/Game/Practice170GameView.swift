@@ -128,12 +128,16 @@ struct Practice170GameView: View {
                     CheckoutSetupHint(setup: setup)
                 }
 
-                TotalScoreboard(
-                    names: engine.players.map(\.name),
-                    totals: engine.players.indices.map { i in engine.dartLog.filter { $0.playerIndex == i }.count },
-                    current: engine.currentPlayerIndex,
-                    notes: engine.players.indices.map { _ in "darts thrown" }
-                )
+                PlayerGrid(count: engine.players.count) { i in
+                    TotalScoreCard(
+                        playerName: engine.players[i].name,
+                        total: engine.dartLog.filter { $0.playerIndex == i }.count,
+                        isActive: i == engine.currentPlayerIndex,
+                        accent: accent,
+                        subtitle: "Darts",
+                        compact: engine.players.count >= PlayerGridLayout.compactThreshold
+                    )
+                }
 
                 if currentInput == .visitTotal {
                     ManualVisitPad(accent: accent, isValid: { VisitDecomposer.isPossible(total: $0) }, boardHits: engine.currentTurnDarts, onSubmit: submitVisit)

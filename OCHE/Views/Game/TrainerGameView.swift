@@ -138,12 +138,16 @@ struct TrainerGameView: View {
                     .disabled(routes.isEmpty)
                 }
 
-                TotalScoreboard(
-                    names: engine.players.map(\.name),
-                    totals: engine.successes,
-                    current: engine.currentPlayerIndex,
-                    notes: engine.players.indices.map { _ in "finishes" }
-                )
+                PlayerGrid(count: engine.players.count) { i in
+                    TotalScoreCard(
+                        playerName: engine.players[i].name,
+                        total: engine.successes[i],
+                        isActive: i == engine.currentPlayerIndex,
+                        accent: accent,
+                        subtitle: "Taken out",
+                        compact: engine.players.count >= PlayerGridLayout.compactThreshold
+                    )
+                }
 
                 GameBoard(hits: engine.currentTurnDarts)
 
