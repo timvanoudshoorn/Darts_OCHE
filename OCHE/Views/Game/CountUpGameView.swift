@@ -90,13 +90,15 @@ struct CountUpGameView: View {
                         .font(OcheFont.label(13))
                         .foregroundStyle(Theme.textSecondary)
 
-                    Text("\(engine.scores[engine.currentPlayerIndex])")
-                        .font(OcheFont.scoreDisplay(84))
-                        .foregroundStyle(accent)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .contentTransition(.numericText())
-                        .animation(.default, value: engine.scores[engine.currentPlayerIndex])
+                    if engine.players.count == 1 {
+                        Text("\(engine.scores[0])")
+                            .font(OcheFont.scoreDisplay(84))
+                            .foregroundStyle(accent)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                            .contentTransition(.numericText())
+                            .animation(.default, value: engine.scores[0])
+                    }
                 }
                 .frame(maxWidth: .infinity)
 
@@ -195,11 +197,17 @@ struct TotalScoreboard: View {
     let names: [String]
     let totals: [Int]
     let current: Int
+    /// Optional line under each name, e.g. "4 darts".
+    var notes: [String] = []
+
+    private func note(_ i: Int) -> String? {
+        notes.indices.contains(i) ? notes[i] : nil
+    }
 
     var body: some View {
         if names.count <= 3, PlayerGridLayout.hasTallScreen {
             PlayerTable(rows: names.indices.map { i in
-                PlayerTable.Row(name: names[i], note: "", value: totals[i], isActive: i == current)
+                PlayerTable.Row(name: names[i], note: note(i) ?? "", value: totals[i], isActive: i == current)
             })
         } else {
             PlayerGrid(count: names.count) { i in
@@ -208,6 +216,7 @@ struct TotalScoreboard: View {
                     total: totals[i],
                     isActive: i == current,
                     accent: Theme.accent,
+                    subtitle: note(i),
                     compact: names.count >= PlayerGridLayout.compactThreshold
                 )
             }

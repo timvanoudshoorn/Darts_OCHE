@@ -83,31 +83,32 @@ struct DoublesGameView: View {
                             .font(OcheFont.bodyBold(15))
                             .foregroundStyle(Theme.textSecondary)
                             .contentTransition(.numericText())
-                        // The daily challenge is on a fixed double.
-                        if config.dailyKey == nil {
-                            Label("CHANGE DOUBLE", systemImage: "arrow.left.arrow.right")
-                                .font(OcheFont.label(11))
-                                .foregroundStyle(Theme.textTertiary)
-                                .padding(.top, 2)
-                        }
                     }
                     .frame(maxWidth: .infinity, minHeight: 110)
+                    .padding(.bottom, Spacing.sm)
                     .cardStyle(cornerRadius: Corner.xl)
+                    // The daily challenge is on a fixed double.
+                    .overlay(alignment: .topTrailing) {
+                        if config.dailyKey == nil {
+                            Image(systemName: "arrow.left.arrow.right")
+                                .symbolFont(14, weight: .bold)
+                                .foregroundStyle(Theme.textSecondary)
+                                .frame(width: 40, height: 40)
+                                .background(Circle().fill(Color.white.opacity(0.07)))
+                                .padding(Spacing.sm)
+                        }
+                    }
                 }
                 .buttonStyle(SquashButtonStyle())
                 .disabled(config.dailyKey != nil)
                 .accessibilityLabel("Target \(DoublesEngine.label(engine.target)). Change")
 
-                PlayerGrid(count: engine.players.count) { i in
-                    TotalScoreCard(
-                        playerName: engine.players[i].name,
-                        total: engine.hits[i],
-                        isActive: i == engine.currentPlayerIndex,
-                        accent: accent,
-                        subtitle: "\(engine.attempts[i]) darts · \(rate(i))",
-                        compact: engine.players.count >= PlayerGridLayout.compactThreshold
-                    )
-                }
+                TotalScoreboard(
+                    names: engine.players.map(\.name),
+                    totals: engine.hits,
+                    current: engine.currentPlayerIndex,
+                    notes: engine.players.indices.map { i in "\(engine.attempts[i]) darts · \(rate(i))" }
+                )
 
                 GameBoard(hits: engine.currentTurnDarts, targetSegment: engine.target)
 

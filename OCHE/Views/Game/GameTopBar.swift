@@ -59,8 +59,8 @@ struct GameTopBar: View {
 
             VStack(spacing: 0) {
                 Text(title.uppercased())
-                    .font(OcheFont.scoreDisplay(26))
-                    .tracking(1.5)
+                    .font(OcheFont.scoreDisplay(22))
+                    .tracking(1)
                     .foregroundStyle(LinearGradient(colors: [accent, accent.opacity(0.7)], startPoint: .top, endPoint: .bottom))
                     .shadow(color: accent.opacity(0.35), radius: 8)
                     .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.16, d: 1, tx: 3, ty: 0))

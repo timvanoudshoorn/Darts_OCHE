@@ -3,8 +3,7 @@ import SwiftUI
 /// The full game-mode list, reached from "New Game" on the home screen.
 ///
 /// One thing is loud: today's challenge, in the brand colour. The games sit
-/// in two columns per category on neutral tiles, so the list is half as tall
-/// as a column of wide rows and the challenge banner stays the one accent.
+/// as one list per category, so the challenge banner stays the one accent.
 struct ModeSelectView: View {
     @State private var appeared = false
 
@@ -18,13 +17,13 @@ struct ModeSelectView: View {
 
                     ForEach(Array(GameMode.Category.allCases.enumerated()), id: \.element) { index, category in
                         header(category.rawValue)
-                        tiles(category.modes, firstIndex: index * 3)
+                        list(category.modes, firstIndex: index * 3)
                     }
 
                     header("Tournament")
                     NavigationLink(value: Route.tournament) {
                         HStack(spacing: 12) {
-                            icon("trophy.fill", color: Theme.textPrimary)
+                            ScoreMark(text: "KO")
                             VStack(alignment: .leading, spacing: 1) {
                                 Text("Knockout")
                                     .font(OcheFont.heading(18))
@@ -94,26 +93,25 @@ struct ModeSelectView: View {
         .buttonStyle(SquashButtonStyle())
     }
 
-    // MARK: Tiles
+    // MARK: Lists
 
-    /// Two per row; an odd last game gets the whole row.
-    private func tiles(_ modes: [GameMode], firstIndex: Int) -> some View {
-        let rows = stride(from: 0, to: modes.count, by: 2).map { Array(modes[$0..<min($0 + 2, modes.count)]) }
-        return VStack(spacing: 8) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, row in
-                HStack(spacing: 8) {
-                    ForEach(row) { mode in
-                        NavigationLink(value: Route.setup(mode)) {
-                            ModeTile(mode: mode, wide: row.count == 1)
-                        }
-                        .buttonStyle(SquashButtonStyle())
-                        .opacity(appeared ? 1 : 0)
-                        .offset(y: appeared ? 0 : 16)
-                        .animation(Motion.reveal.delay(Double(firstIndex + rowIndex) * 0.04), value: appeared)
-                    }
+    /// One card per category, one line per game, like a fixture list.
+    private func list(_ modes: [GameMode], firstIndex: Int) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(modes.enumerated()), id: \.element) { index, mode in
+                if index > 0 {
+                    Rectangle().fill(Theme.stroke).frame(height: 1)
                 }
+                NavigationLink(value: Route.setup(mode)) {
+                    ModeRow(mode: mode)
+                }
+                .buttonStyle(SquashButtonStyle())
             }
         }
+        .cardStyle(cornerRadius: Corner.xl)
+        .opacity(appeared ? 1 : 0)
+        .offset(y: appeared ? 0 : 16)
+        .animation(Motion.reveal.delay(Double(firstIndex) * 0.04), value: appeared)
     }
 
     private func header(_ title: String) -> some View {
@@ -125,20 +123,12 @@ struct ModeSelectView: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private func icon(_ name: String, color: Color) -> some View {
-        Image(systemName: name)
-            .symbolFont(18, weight: .bold)
-            .foregroundStyle(color)
-            .frame(width: 40, height: 40)
-            .background(RoundedRectangle(cornerRadius: Corner.md).fill(color.opacity(0.16)))
-    }
 }
 
-/// A game as a tile: its icon, the name, one line on what it is,
-/// and how many players it takes.
-struct ModeTile: View {
+/// A game as a line on a scoreboard: its number or letter in scoreboard
+/// lettering, the name, one line on what it is and how many can play.
+struct ModeRow: View {
     let mode: GameMode
-    var wide = false
 
     private var players: String {
         let range = mode.playerRange
@@ -146,26 +136,25 @@ struct ModeTile: View {
         return "\(range.lowerBound)-\(range.upperBound)"
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top) {
-                Image(systemName: mode.icon)
-                    .symbolFont(18, weight: .bold)
-                    .foregroundStyle(Theme.textPrimary)
-                    .frame(width: 40, height: 40)
-                    .background(RoundedRectangle(cornerRadius: Corner.md).fill(Color.white.opacity(0.07)))
-                Spacer(minLength: 4)
-                HStack(spacing: 3) {
-                    Image(systemName: "person.2.fill")
-                        .symbolFont(11)
-                    Text(players)
-                        .font(OcheFont.label(12))
-                }
-                .foregroundStyle(Theme.textTertiary)
-                .padding(.top, 4)
-            }
+    private var mark: String {
+        switch mode {
+        case .standard: return "501"
+        case .cricket: return "15-20"
+        case .barney: return "20-15"
+        case .killer: return "K"
+        case .halveIt: return "÷2"
+        case .countUp: return "+"
+        case .aroundTheClock: return "1-20"
+        case .checkoutTrainer: return "OUT"
+        case .doubles: return "D"
+        case .practice170: return "170"
+        }
+    }
 
-            VStack(alignment: .leading, spacing: 2) {
+    var body: some View {
+        HStack(spacing: 12) {
+            ScoreMark(text: mark)
+            VStack(alignment: .leading, spacing: 0) {
                 Text(mode.title)
                     .font(OcheFont.heading(17))
                     .foregroundStyle(Theme.textPrimary)
@@ -174,17 +163,35 @@ struct ModeTile: View {
                 Text(mode.subtitle)
                     .font(OcheFont.body(12))
                     .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(wide ? 1 : 2)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: Spacing.sm)
+            Text("\(players)P")
+                .font(OcheFont.label(12))
+                .foregroundStyle(Theme.textTertiary)
         }
-        .padding(Spacing.md)
-        .frame(maxWidth: .infinity, minHeight: wide ? 96 : 124, alignment: .topLeading)
-        .clipShape(RoundedRectangle(cornerRadius: Corner.xl))
-        .cardStyle(cornerRadius: Corner.xl)
+        .padding(.horizontal, Spacing.md)
+        .frame(minHeight: 52)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(mode.title). \(mode.subtitle). \(players) players")
+    }
+}
+
+/// The big leaning number in front of a game.
+struct ScoreMark: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(OcheFont.scoreDisplay(24))
+            .foregroundStyle(Theme.textPrimary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.16, d: 1, tx: 3, ty: 0))
+            .frame(width: 56, alignment: .leading)
+            .accessibilityHidden(true)
     }
 }
 
