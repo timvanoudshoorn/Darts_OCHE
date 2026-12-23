@@ -9,6 +9,10 @@ struct RingGlyph: View {
 
     var body: some View {
         ZStack {
+            if count < 2 {
+                // Same footprint as the double and triple glyphs, just fainter.
+                Circle().strokeBorder(color.opacity(0.3), lineWidth: 2.5)
+            }
             if count >= 3 {
                 Circle().strokeBorder(color.opacity(0.9), lineWidth: 2.5)
             }
@@ -18,7 +22,7 @@ struct RingGlyph: View {
             }
             Circle()
                 .fill(color)
-                .frame(width: size * (count >= 3 ? 0.28 : (count == 2 ? 0.34 : 0.46)))
+                .frame(width: size * (count >= 3 ? 0.28 : (count == 2 ? 0.34 : 0.4)))
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)

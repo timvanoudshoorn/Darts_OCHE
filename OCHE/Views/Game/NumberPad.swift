@@ -190,7 +190,7 @@ struct NumberPadButton: View {
                     }
                 }
             }
-            .frame(height: 54)
+            .frame(height: 62)
             // The edge of the key below it.
             .background(
                 RoundedRectangle(cornerRadius: radius)
