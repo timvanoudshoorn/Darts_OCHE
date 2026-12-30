@@ -41,6 +41,10 @@ struct RootView: View {
                     ScreenshotRoute.gameOver()
                 case .screenshotKillerLive:
                     ScreenshotRoute.killerLive()
+                case .screenshotEvening:
+                    ScreenshotRoute.eveningCard()
+                case .screenshotEveningEnd:
+                    ScreenshotRoute.eveningEnd()
                 #endif
                 }
             }

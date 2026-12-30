@@ -14,6 +14,8 @@ enum Route: Hashable, Codable {
     #if DEBUG
     case screenshotGameOver
     case screenshotKillerLive
+    case screenshotEvening
+    case screenshotEveningEnd
     #endif
 }
 

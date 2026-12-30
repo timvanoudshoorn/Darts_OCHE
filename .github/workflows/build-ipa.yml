@@ -141,7 +141,10 @@ jobs:
           xcrun simctl install "$DEVICE_ID" "$APP"
           BUNDLE=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")
           mkdir -p "$RUNNER_TEMP/shots"
-          for name in home modeSelect daily barney doubles trainer killer killerlive clock cricket halveit countup p170 setup; do
+          # The first launch on a fresh simulator can still be blank.
+          xcrun simctl launch "$DEVICE_ID" "$BUNDLE"
+          sleep 20
+          for name in home modeSelect daily barney doubles trainer killer killerlive clock cricket halveit countup p170 setup evening eveningEnd; do
             xcrun simctl terminate "$DEVICE_ID" "$BUNDLE" || true
             xcrun simctl launch "$DEVICE_ID" "$BUNDLE" -screenshotRoute "$name"
             sleep 6

@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 /// The match that was left unfinished, so it can be picked up later: after
 /// "Save for Later", or when iOS closed the app. Only one is kept.
@@ -8,6 +9,9 @@ struct SavedMatch: Codable {
     var config: GameLaunchConfig
     /// The engine's state, encoded.
     var state: Data
+    /// Last time this match was thrown in during an evening session; `nil`
+    /// outside one. Optional so older saved matches still decode.
+    var eveningAt: Date? = nil
 
     private static let key = "match.saved"
 
@@ -57,6 +61,7 @@ private struct MatchKeeper<Game: Codable & Equatable>: ViewModifier {
     let mode: GameMode
     let config: GameLaunchConfig
     @State private var newID = UUID()
+    @Environment(\.modelContext) private var modelContext
 
     private var id: UUID { config.resumeID ?? newID }
 
@@ -67,7 +72,12 @@ private struct MatchKeeper<Game: Codable & Equatable>: ViewModifier {
                 if now.isOver {
                     SavedMatch.discardActive()
                 } else if let state = try? JSONEncoder().encode(now.game) {
-                    SavedMatch.save(SavedMatch(id: id, mode: mode, config: config, state: state))
+                    let old = SavedMatch.load()
+                    var match = SavedMatch(id: id, mode: mode, config: config, state: state)
+                    match.eveningAt = Evening.load() != nil ? Date() : (old?.id == id ? old?.eveningAt : nil)
+                    // This match takes the place of another unfinished one.
+                    if let old, old.id != id { Evening.keepLegs(of: old, in: modelContext) }
+                    SavedMatch.save(match)
                 }
             }
     }

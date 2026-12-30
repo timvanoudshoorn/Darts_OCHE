@@ -12,6 +12,10 @@ struct HomeView: View {
     @State private var boardLanded = false
     @State private var lastPlayed: (mode: GameMode, snapshot: SetupMemory.Snapshot)? = nil
     @State private var unfinished: SavedMatch? = nil
+    @State private var evening: Evening? = nil
+    @State private var confirmEndEvening = false
+    @State private var eveningResult: EveningResult? = nil
+    @Environment(\.modelContext) private var modelContext
 
     /// Surfaced on the home footer so a freshly sideloaded build is provably
     /// the new one (reads CFBundleShortVersionString / CFBundleVersion).
@@ -41,11 +45,28 @@ struct HomeView: View {
         .sheet(isPresented: $showSettings, onDismiss: reload) {
             SettingsSheet()
         }
+        .confirmationDialog("Avond afsluiten?", isPresented: $confirmEndEvening, titleVisibility: .visible) {
+            Button("Avond afsluiten") {
+                guard let evening else { return }
+                eveningResult = EveningResult(standings: standings(of: evening))
+                Evening.clear()
+                self.evening = nil
+            }
+            Button("Doorspelen", role: .cancel) {}
+        }
+        .fullScreenCover(item: $eveningResult) { result in
+            EveningSummaryView(standings: result.standings) { eveningResult = nil }
+        }
     }
 
     private func reload() {
         lastPlayed = SetupMemory.lastPlayed()
         unfinished = SavedMatch.load()
+        evening = Evening.load()
+    }
+
+    private func standings(of evening: Evening) -> [EveningStanding] {
+        evening.standings(records: matches, unfinished: unfinished)
     }
 
     private var menu: some View {
@@ -77,11 +98,19 @@ struct HomeView: View {
 
             Spacer(minLength: 0)
 
-            heroBoard
+            // During an evening the ranking takes the place of the board, so
+            // everything still fits on one screen.
+            if let evening {
+                EveningCard(standings: standings(of: evening)) { confirmEndEvening = true }
+            } else {
+                heroBoard
+            }
 
             Spacer(minLength: 0)
 
-            if matches.isEmpty {
+            if evening != nil {
+                EmptyView()
+            } else if matches.isEmpty {
                 VStack(spacing: 2) {
                     Text("Nothing thrown yet")
                         .font(OcheFont.heading(26))
@@ -99,6 +128,16 @@ struct HomeView: View {
                 ActionKey(title: "NEW GAME", systemImage: "chevron.right", height: 60)
             }
             .buttonStyle(SquashButtonStyle())
+
+            if evening == nil {
+                Button {
+                    Evening.start()
+                    reload()
+                } label: {
+                    GhostKey(title: "NIEUWE AVOND", height: 46)
+                }
+                .buttonStyle(SquashButtonStyle())
+            }
 
             // An unfinished match takes the rematch's place, so the screen
             // stays the same height.
@@ -237,6 +276,7 @@ struct HomeView: View {
             .buttonStyle(SquashButtonStyle())
 
             Button {
+                Evening.keepLegs(of: saved, in: modelContext)
                 SavedMatch.clear()
                 unfinished = nil
             } label: {

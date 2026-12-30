@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 /// Shared top bar for every game screen: quit, mode title, multi-step undo,
 /// and settings — all within easy thumb reach since they sit at the top but
@@ -23,6 +24,7 @@ struct GameTopBar: View {
     var onScorecard: (() -> Void)? = nil
 
     @EnvironmentObject private var settings: SettingsStore
+    @Environment(\.modelContext) private var modelContext
     @State private var confirmQuit = false
     @State private var showMenu = false
 
@@ -42,6 +44,9 @@ struct GameTopBar: View {
                 if resumable {
                     Button("Save for Later", action: onQuit)
                     Button("Delete Match", role: .destructive) {
+                        if let saved = SavedMatch.load(), saved.id == SavedMatch.activeID {
+                            Evening.keepLegs(of: saved, in: modelContext)
+                        }
                         SavedMatch.discardActive()
                         onQuit()
                     }

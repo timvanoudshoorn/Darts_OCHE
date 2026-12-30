@@ -27,6 +27,8 @@ enum ScreenshotRoute {
             config.startingScore = 501
             return .play(.standard, config)
         case "gameover": return .screenshotGameOver
+        case "evening": return .screenshotEvening
+        case "eveningEnd": return .screenshotEveningEnd
         case "killerlive": return .screenshotKillerLive
         default: return nil
         }
@@ -48,6 +50,25 @@ enum ScreenshotRoute {
         _ = engine.throwDart(.miss)
         for _ in 0..<3 { _ = engine.throwDart(.miss) }
         return KillerGameView(config: config, engine: engine)
+    }
+
+    private static let sampleStandings = [
+        EveningStanding(name: "Tim", legs: 4, points: 2104, darts: 108, highestCheckout: 96),
+        EveningStanding(name: "Roan", legs: 3, points: 1980, darts: 111, highestCheckout: 121),
+        EveningStanding(name: "Sam", legs: 1, points: 1402, darts: 99, highestCheckout: 40),
+        EveningStanding(name: "Alexander", legs: 0, points: 1188, darts: 96, highestCheckout: 0),
+    ]
+
+    static func eveningCard() -> some View {
+        ZStack {
+            AmbientBackground()
+            EveningCard(standings: sampleStandings) {}
+                .padding(Spacing.xl)
+        }
+    }
+
+    static func eveningEnd() -> some View {
+        EveningSummaryView(standings: sampleStandings) {}
     }
 
     /// A finished 501 match with made-up darts, for the end screen.
