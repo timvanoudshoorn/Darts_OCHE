@@ -35,7 +35,7 @@ struct ScoreCard: View {
             }
 
             Text("\(remaining)")
-                .font(OcheFont.scoreDisplay(compact ? 38 : 70))
+                .font(OcheFont.scoreDisplay(compact ? 34 : 54))
                 .foregroundStyle(scoreColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
@@ -112,188 +112,55 @@ struct WonBadges: View {
     }
 }
 
-/// Players as rows of one table, for 3 or 4 players: easier to compare than
-/// narrow cards side by side. The row of the player on turn is taller.
-struct PlayerTable: View {
-    struct Row {
-        var name: String
-        var note: String
-        var value: Int
-        var isActive: Bool
-        /// Green number: this score can be finished.
-        var isFinish: Bool = false
-        var legs: Int? = nil
-        var sets: Int? = nil
-    }
-
-    let rows: [Row]
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                if index > 0 {
-                    Rectangle()
-                        .fill(Color.white.opacity(0.06))
-                        .frame(height: 1)
-                }
-                rowView(row)
-            }
-        }
-        .background(Theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: Corner.xl))
-        .overlay(RoundedRectangle(cornerRadius: Corner.xl).strokeBorder(Theme.stroke, lineWidth: 1))
-    }
-
-    private func rowView(_ row: Row) -> some View {
-        HStack(spacing: 10) {
-            PlayerAvatar(name: row.name, isActive: row.isActive, size: 28)
-
-            VStack(alignment: .leading, spacing: 0) {
-                Text(row.name)
-                    .font(OcheFont.bodyBold(16))
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1)
-                if row.isActive, !row.note.isEmpty {
-                    Text(row.note)
-                        .font(OcheFont.body(13))
-                        .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-            }
-
-            Spacer(minLength: 4)
-
-            if !row.isActive {
-                Text(row.note)
-                    .font(OcheFont.body(13))
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-
-            if let legs = row.legs {
-                WonBadges(legs: legs, sets: row.sets, compact: true)
-            }
-
-            Text("\(row.value)")
-                .font(OcheFont.scoreDisplay(row.isActive ? 46 : 28))
-                .foregroundStyle(row.isFinish && row.isActive ? Theme.scoreCheckout : Theme.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .frame(minWidth: 56, alignment: .trailing)
-                .contentTransition(.numericText())
-        }
-        .padding(.horizontal, 14)
-        .frame(minHeight: row.isActive ? 68 : 46)
-        .background(row.isActive ? Theme.rowHighlight : Color.clear)
-        .overlay(alignment: .leading) {
-            if row.isActive {
-                Rectangle().fill(Theme.accent).frame(width: 3)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(row.name), \(row.legs.map { "\($0) legs won, " } ?? "")\(row.sets.map { "\($0) sets won, " } ?? "")\(row.value)\(row.note.isEmpty ? "" : ", " + row.note)\(row.isActive ? ", current turn" : "")")
-    }
-}
-
-/// The current visit in one card: the board with this visit's darts on the
-/// left, the three darts as chips and the visit total on the right.
-struct VisitStrip: View {
-    var darts: [Dart]
-    var accent: Color
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Dartboard(hits: darts)
-                .frame(width: 108, height: 108)
-
-            VStack(spacing: 8) {
-                HStack(spacing: 6) {
-                    ForEach(0..<3, id: \.self) { i in
-                        chip(i < darts.count ? darts[i] : nil)
-                    }
-                }
-                HStack(alignment: .firstTextBaseline) {
-                    Text("THIS VISIT")
-                        .font(OcheFont.label(12))
-                        .tracking(1.2)
-                        .foregroundStyle(Theme.textSecondary)
-                    Spacer()
-                    Text("\(darts.reduce(0) { $0 + $1.points })")
-                        .font(OcheFont.scoreDisplay(30))
-                        .foregroundStyle(darts.isEmpty ? Theme.textTertiary : Theme.textPrimary)
-                        .contentTransition(.numericText())
-                }
-            }
-        }
-        .padding(10)
-        .cardStyle(cornerRadius: Corner.lg)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(darts.isEmpty ? "No darts thrown yet this turn" : "Thrown: " + darts.map(\.fullLabel).joined(separator: ", ") + ", total \(darts.reduce(0) { $0 + $1.points })")
-    }
-
-    @ViewBuilder
-    private func chip(_ dart: Dart?) -> some View {
-        ZStack {
-            if let dart {
-                RoundedRectangle(cornerRadius: 11)
-                    .fill(dart.isMiss ? Theme.surfaceElevated : dart.multiplier.color.opacity(0.18))
-                RoundedRectangle(cornerRadius: 11)
-                    .strokeBorder(dart.isMiss ? Color.clear : dart.multiplier.color.opacity(0.55), lineWidth: 1.2)
-                Text(dart.label)
-                    .font(OcheFont.button(20))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .foregroundStyle(dart.isMiss ? Theme.textTertiary : dart.multiplier.color)
-            } else {
-                RoundedRectangle(cornerRadius: 11)
-                    .strokeBorder(Color.white.opacity(0.10), style: StrokeStyle(lineWidth: 1.2, dash: [4, 4]))
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 50)
-    }
-}
-
 /// The up-to-3 darts thrown this turn, as three equal slots.
 struct DartsThisTurnView: View {
     var darts: [Dart]
-    var accent: Color
 
     var body: some View {
         HStack(spacing: 8) {
             ForEach(0..<3, id: \.self) { i in
-                let dart = i < darts.count ? darts[i] : nil
-                let tone = dart.map { $0.isMiss ? Theme.textTertiary : $0.multiplier.color } ?? Color.white
-                ZStack {
-                    if let dart {
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(LinearGradient(colors: [tone.opacity(0.26), tone.opacity(0.06)], startPoint: .top, endPoint: .bottom))
-                        RoundedRectangle(cornerRadius: 12)
-                            .strokeBorder(tone.opacity(0.55), lineWidth: 1.5)
-                        Text(dart.label)
-                            .font(OcheFont.scoreDisplay(26))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.5)
-                            .padding(.horizontal, 2)
-                            .foregroundStyle(dart.isMiss ? Theme.textTertiary : Theme.textPrimary)
-                            .shadow(color: .black.opacity(0.5), radius: 0, y: 1.5)
-                            .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.16, d: 1, tx: 3, ty: 0))
-                    } else {
-                        RoundedRectangle(cornerRadius: 12)
-                            .strokeBorder(Color.white.opacity(0.12), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                        Text("\(i + 1)")
-                            .font(OcheFont.scoreDisplay(22))
-                            .foregroundStyle(Color.white.opacity(0.16))
-                            .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.16, d: 1, tx: 3, ty: 0))
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: 46)
+                DartSlot(index: i, dart: i < darts.count ? darts[i] : nil)
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(darts.isEmpty ? "No darts thrown yet this turn" : "Thrown: " + darts.map(\.fullLabel).joined(separator: ", "))
+    }
+}
+
+/// One dart of the visit, or the dashed place it will go.
+struct DartSlot: View {
+    var index: Int
+    var dart: Dart?
+    var height: CGFloat = 46
+
+    var body: some View {
+        let tone = dart.map { $0.isMiss ? Theme.textTertiary : $0.multiplier.color } ?? Color.white
+        ZStack {
+            if let dart {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(LinearGradient(colors: [tone.opacity(0.26), tone.opacity(0.06)], startPoint: .top, endPoint: .bottom))
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(tone.opacity(0.55), lineWidth: 1.5)
+                Text(dart.label)
+                    .font(OcheFont.scoreDisplay(24))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .padding(.horizontal, 2)
+                    .foregroundStyle(dart.isMiss ? Theme.textTertiary : Theme.textPrimary)
+                    .shadow(color: .black.opacity(0.5), radius: 0, y: 1.5)
+                    .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.16, d: 1, tx: 3, ty: 0))
+            } else {
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(Color.white.opacity(0.12), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                Text("\(index + 1)")
+                    .font(OcheFont.scoreDisplay(20))
+                    .foregroundStyle(Color.white.opacity(0.16))
+                    .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.16, d: 1, tx: 3, ty: 0))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .accessibilityHidden(dart == nil)
+        .accessibilityLabel(dart?.fullLabel ?? "")
     }
 }

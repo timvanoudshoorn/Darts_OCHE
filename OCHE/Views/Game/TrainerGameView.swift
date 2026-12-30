@@ -115,15 +115,6 @@ struct TrainerGameView: View {
 
                 progressDots
 
-                Text("\(engine.remaining)")
-                    .font(OcheFont.scoreDisplay(84))
-                    .foregroundStyle(Theme.scoreCardColor(forRemaining: engine.remaining))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .contentTransition(.numericText())
-                    .animation(.default, value: engine.remaining)
-                    .accessibilityLabel("\(engine.remaining) to take out")
-
                 if showRoute, !routes.isEmpty {
                     CheckoutSuggestionList(suggestions: routes, color: Theme.scoreCheckout)
                 } else {
@@ -138,20 +129,16 @@ struct TrainerGameView: View {
                     .disabled(routes.isEmpty)
                 }
 
-                PlayerGrid(count: engine.players.count) { i in
-                    TotalScoreCard(
-                        playerName: engine.players[i].name,
-                        total: engine.successes[i],
-                        isActive: i == engine.currentPlayerIndex,
-                        accent: accent,
-                        subtitle: "Taken out",
-                        compact: engine.players.count >= PlayerGridLayout.compactThreshold
-                    )
+                TotalScoreboard(
+                    names: engine.players.map(\.name),
+                    totals: engine.successes,
+                    current: engine.currentPlayerIndex,
+                    notes: engine.players.map { _ in "Taken out" }
+                )
+
+                BoardStage(darts: engine.currentTurnDarts) {
+                    StageStat(label: "Take out", value: "\(engine.remaining)", color: Theme.scoreCardColor(forRemaining: engine.remaining))
                 }
-
-                GameBoard(hits: engine.currentTurnDarts)
-
-                DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
 
                 NumberPad(multiplier: $multiplier, accent: accent, stateFor: cellState, onThrow: handle)
             }

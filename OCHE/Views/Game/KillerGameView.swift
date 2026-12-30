@@ -93,13 +93,11 @@ struct KillerGameView: View {
                     }
                 }
 
-                GameBoard(
-                    hits: engine.currentTurnDarts,
+                BoardStage(
+                    darts: engine.currentTurnDarts,
                     segmentOwners: segmentOwners,
                     deadSegments: deadSegments
                 )
-
-                DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
 
                 Group {
                     if engine.phase == .assignment {

@@ -67,9 +67,7 @@ struct CricketGameView: View {
 
                 CricketBoard(engine: engine, accent: accent)
 
-                GameBoard(hits: engine.currentTurnDarts)
-
-                DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+                BoardStage(darts: engine.currentTurnDarts)
 
                 cricketPad
             }
@@ -163,7 +161,7 @@ struct CricketBoard: View {
     var accent: Color
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 2) {
             HStack {
                 Text("")
                     .frame(width: 44)
@@ -176,7 +174,7 @@ struct CricketBoard: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
                         Text("\(engine.scores[i])")
-                            .font(OcheFont.scoreDisplay(26))
+                            .font(OcheFont.scoreDisplay(22))
                             .foregroundStyle(isActive ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.textPrimary))
                         RoundedRectangle(cornerRadius: 1)
                             .fill(isActive ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Color.clear))
@@ -190,7 +188,7 @@ struct CricketBoard: View {
                 let allClosed = engine.players.indices.allSatisfy { engine.marks(player: $0, number: number) >= 3 }
                 HStack {
                     Text(number == 25 ? "Bull" : "\(number)")
-                        .font(OcheFont.heading(20))
+                        .font(OcheFont.heading(16))
                         .foregroundStyle(Theme.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
@@ -212,7 +210,7 @@ struct CricketBoard: View {
                 .opacity(allClosed ? 0.45 : 1)
             }
         }
-        .padding(Spacing.md)
+        .padding(Spacing.sm)
         .cardStyle(cornerRadius: Corner.xl)
     }
 }
@@ -227,11 +225,11 @@ struct MarkSymbol: View {
             if marks >= 3 {
                 Circle()
                     .strokeBorder(accent, lineWidth: 2)
-                    .frame(width: 26, height: 26)
+                    .frame(width: 19, height: 19)
             }
             if marks >= 1 {
                 Image(systemName: marks >= 2 ? "xmark" : "line.diagonal")
-                    .symbolFont(14, weight: .bold)
+                    .symbolFont(11, weight: .bold)
                     .foregroundStyle(accent)
             } else {
                 Text("–")
@@ -239,6 +237,6 @@ struct MarkSymbol: View {
                     .foregroundStyle(Theme.textTertiary)
             }
         }
-        .frame(height: 30)
+        .frame(height: 21)
     }
 }

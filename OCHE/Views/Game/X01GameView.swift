@@ -119,7 +119,9 @@ struct X01GameView: View {
                 }
 
                 if botLevel != nil {
-                    VisitStrip(darts: engine.currentTurnDarts, accent: accent)
+                    BoardStage(darts: engine.currentTurnDarts) {
+                        StageStat(label: "Visit", value: "\(engine.currentTurnDarts.totalPoints)", color: Theme.textPrimary)
+                    }
 
                     botPanel
                 } else if currentInput == .visitTotal {
@@ -131,7 +133,9 @@ struct X01GameView: View {
                         onSubmit: submitVisit
                     )
                 } else {
-                    VisitStrip(darts: engine.currentTurnDarts, accent: accent)
+                    BoardStage(darts: engine.currentTurnDarts) {
+                        StageStat(label: "Visit", value: "\(engine.currentTurnDarts.totalPoints)", color: Theme.textPrimary)
+                    }
 
                     NumberPad(multiplier: $multiplier, accent: accent, stateFor: cellState, onThrow: handleThrow)
                 }
@@ -217,33 +221,18 @@ struct X01GameView: View {
     /// table for 3 or 4 players, and a grid of small cards from 5.
     @ViewBuilder
     private var scoreboard: some View {
-        if (3...4).contains(engine.players.count), PlayerGridLayout.hasTallScreen {
-            PlayerTable(rows: engine.players.indices.map { i in
-                let isActive = i == engine.currentPlayerIndex
-                return PlayerTable.Row(
-                    name: engine.players[i].name,
-                    note: statusText(for: i, short: !isActive),
-                    value: engine.remaining(for: i),
-                    isActive: isActive,
-                    isFinish: CheckoutTable.isCheckoutPossible(engine.remaining(for: i)),
-                    legs: engine.hasLegs ? engine.legsWon[i] : nil,
-                    sets: engine.current.setsToWin > 1 ? engine.setsWon[i] : nil
-                )
-            })
-        } else {
-            PlayerGrid(count: engine.players.count) { i in
-                let compact = engine.players.count >= PlayerGridLayout.compactThreshold
-                ScoreCard(
-                    playerName: engine.players[i].name,
-                    remaining: engine.remaining(for: i),
-                    isActive: i == engine.currentPlayerIndex,
-                    accent: accent,
-                    subtitle: statusText(for: i, short: compact),
-                    compact: compact,
-                    legs: engine.hasLegs ? engine.legsWon[i] : nil,
-                    sets: engine.current.setsToWin > 1 ? engine.setsWon[i] : nil
-                )
-            }
+        PlayerGrid(count: engine.players.count) { i in
+            let compact = engine.players.count >= PlayerGridLayout.compactThreshold
+            ScoreCard(
+                playerName: engine.players[i].name,
+                remaining: engine.remaining(for: i),
+                isActive: i == engine.currentPlayerIndex,
+                accent: accent,
+                subtitle: statusText(for: i, short: compact),
+                compact: compact,
+                legs: engine.hasLegs ? engine.legsWon[i] : nil,
+                sets: engine.current.setsToWin > 1 ? engine.setsWon[i] : nil
+            )
         }
     }
 

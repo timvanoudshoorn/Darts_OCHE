@@ -85,37 +85,18 @@ struct CountUpGameView: View {
                     inputLocked: !engine.currentTurnDarts.isEmpty
                 )
 
-                VStack(spacing: 4) {
-                    Text("ROUND \(min(engine.currentRound + 1, engine.totalRounds)) OF \(engine.totalRounds)")
-                        .font(OcheFont.label(13))
-                        .foregroundStyle(Theme.textSecondary)
-
-                    if engine.players.count == 1 {
-                        Text("\(engine.scores[0])")
-                            .font(OcheFont.scoreDisplay(84))
-                            .foregroundStyle(accent)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.5)
-                            .contentTransition(.numericText())
-                            .animation(.default, value: engine.scores[0])
-                    }
-                }
-                .frame(maxWidth: .infinity)
-
-                if engine.players.count > 1 {
-                    TotalScoreboard(
-                        names: engine.players.map(\.name),
-                        totals: engine.scores,
-                        current: engine.currentPlayerIndex
-                    )
-                }
+                TotalScoreboard(
+                    names: engine.players.map(\.name),
+                    totals: engine.scores,
+                    current: engine.currentPlayerIndex
+                )
 
                 if currentInput == .visitTotal {
                     ManualVisitPad(accent: accent, isValid: { VisitDecomposer.isPossible(total: $0) }, boardHits: engine.currentTurnDarts, onSubmit: submitVisit)
                 } else {
-                    GameBoard(hits: engine.currentTurnDarts)
-
-                    DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+                    BoardStage(darts: engine.currentTurnDarts) {
+                        StageStat(label: "Round", value: "\(min(engine.currentRound + 1, engine.totalRounds))/\(engine.totalRounds)")
+                    }
 
                     NumberPad(multiplier: $multiplier, accent: accent, stateFor: { _ in .normal }, onThrow: handleThrow)
                 }
@@ -205,21 +186,15 @@ struct TotalScoreboard: View {
     }
 
     var body: some View {
-        if names.count <= 3, PlayerGridLayout.hasTallScreen {
-            PlayerTable(rows: names.indices.map { i in
-                PlayerTable.Row(name: names[i], note: note(i) ?? "", value: totals[i], isActive: i == current)
-            })
-        } else {
-            PlayerGrid(count: names.count) { i in
-                TotalScoreCard(
-                    playerName: names[i],
-                    total: totals[i],
-                    isActive: i == current,
-                    accent: Theme.accent,
-                    subtitle: note(i),
-                    compact: names.count >= PlayerGridLayout.compactThreshold
-                )
-            }
+        PlayerGrid(count: names.count) { i in
+            TotalScoreCard(
+                playerName: names[i],
+                total: totals[i],
+                isActive: i == current,
+                accent: Theme.accent,
+                subtitle: note(i),
+                compact: names.count >= PlayerGridLayout.compactThreshold
+            )
         }
     }
 }
@@ -234,18 +209,18 @@ struct TotalScoreCard: View {
     var compact: Bool = false
 
     var body: some View {
-        VStack(spacing: 2) {
-            PlayerAvatar(name: playerName, isActive: isActive, size: compact ? 22 : 28)
-                .padding(.bottom, 2)
-
-            Text(playerName)
-                .font(OcheFont.bodyBold(compact ? 13 : 15))
-                .foregroundStyle(isActive ? Theme.textPrimary : Theme.textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                PlayerAvatar(name: playerName, isActive: isActive, size: compact ? 18 : 24)
+                Text(playerName)
+                    .font(OcheFont.bodyBold(compact ? 13 : 15))
+                    .foregroundStyle(isActive ? Theme.textPrimary : Theme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
 
             Text("\(total)")
-                .font(OcheFont.scoreDisplay(compact ? 30 : 40))
+                .font(OcheFont.scoreDisplay(compact ? 30 : 36))
                 .foregroundStyle(isActive ? accent : Theme.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
@@ -255,6 +230,7 @@ struct TotalScoreCard: View {
                     .font(OcheFont.body(12))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
         }
         .padding(.vertical, Spacing.sm)

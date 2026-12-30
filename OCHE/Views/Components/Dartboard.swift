@@ -16,6 +16,9 @@ struct Dartboard: View {
     /// The number to aim at: lit up while the rest of the face is shaded.
     /// `25` represents Bull.
     var targetSegment: Int? = nil
+    /// Narrows the target to its double or triple ring. Without a target
+    /// number the whole ring lights up ("any double").
+    var targetRing: Multiplier? = nil
 
     /// Killer: segments claimed by a player, tinted in that player's colour.
     var segmentOwners: [Int: Color] = [:]
@@ -176,23 +179,32 @@ struct Dartboard: View {
                        with: .color(Color.white.opacity(0.16)), lineWidth: width)
     }
 
-    /// The number to aim at: everything else steps back and its wedge gets a
-    /// lime edge.
+    /// What to aim at: everything else steps back and the target gets a lime
+    /// edge. A whole wedge, one ring of it, or a ring all the way round.
     private func drawTarget(context: GraphicsContext, center: CGPoint, r: CGFloat) {
-        guard let target = targetSegment else { return }
-        let lineWidth: CGFloat = max(2, r * 0.022)
+        guard targetSegment != nil || targetRing != nil else { return }
+        let ring: (inner: CGFloat, outer: CGFloat)
+        switch targetRing {
+        case .double: ring = (doubleInner, doubleOuter)
+        case .triple: ring = (tripleInner, tripleOuter)
+        default: ring = (bullOuter, doubleOuter)
+        }
         var shape: Path
-        if target == 25 {
-            shape = Path(ellipseIn: rect(center: center, radius: r * bullOuter))
-        } else {
+        if targetSegment == 25 {
+            // The double of the bull is its red centre.
+            shape = Path(ellipseIn: rect(center: center, radius: r * (targetRing == .double ? bullInner : bullOuter)))
+        } else if let target = targetSegment {
             guard let index = Self.segmentOrder.firstIndex(of: target) else { return }
-            shape = wedge(center: center, innerR: r * bullOuter, outerR: r * doubleOuter,
+            shape = wedge(center: center, innerR: r * ring.inner, outerR: r * ring.outer,
                           start: angle(for: index, offsetDeg: -9), end: angle(for: index, offsetDeg: 9))
+        } else {
+            shape = Path(ellipseIn: rect(center: center, radius: r * ring.outer))
+            shape.addEllipse(in: rect(center: center, radius: r * ring.inner))
         }
         var shade = Path(ellipseIn: rect(center: center, radius: r * doubleOuter))
         shade.addPath(shape)
         context.fill(shade, with: .color(Color.black.opacity(0.45)), style: FillStyle(eoFill: true))
-        context.stroke(shape, with: .color(Theme.accent), lineWidth: lineWidth)
+        context.stroke(shape, with: .color(Theme.accent), lineWidth: max(2, r * 0.018))
     }
 
     /// Around the Clock: completed segments tinted green.

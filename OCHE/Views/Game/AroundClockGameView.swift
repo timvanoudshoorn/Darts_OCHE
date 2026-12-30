@@ -66,27 +66,13 @@ struct AroundClockGameView: View {
 
                 progressCards
 
-                HStack(spacing: 14) {
-                    Text("THROW\nAT")
-                        .font(OcheFont.label(13))
-                        .tracking(1)
-                        .multilineTextAlignment(.trailing)
-                        .foregroundStyle(Theme.textSecondary)
-                    TargetBadge(text: shortTargetLabel(for: engine.currentPlayerIndex), accent: accent)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.bottom, 4)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Target \(shortTargetLabel(for: engine.currentPlayerIndex))")
-                .animation(Motion.settle, value: engine.currentTarget(for: engine.currentPlayerIndex))
-
-                GameBoard(
-                    hits: engine.currentTurnDarts,
+                BoardStage(
+                    darts: engine.currentTurnDarts,
                     completedSegments: completedSegments,
                     targetSegment: engine.currentTarget(for: engine.currentPlayerIndex)
-                )
-
-                DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+                ) {
+                    StageStat(label: "Throw at", value: shortTargetLabel(for: engine.currentPlayerIndex))
+                }
 
                 targetPad
             }

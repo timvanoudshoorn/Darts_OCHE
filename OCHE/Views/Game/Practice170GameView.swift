@@ -87,6 +87,10 @@ struct Practice170GameView: View {
         )
     }
 
+    private var remainingStat: some View {
+        StageStat(label: "Left", value: "\(engine.sharedScore)", color: Theme.scoreCardColor(forRemaining: engine.sharedScore))
+    }
+
     private var gameBody: some View {
         ZStack {
             AmbientBackground()
@@ -106,21 +110,6 @@ struct Practice170GameView: View {
                     inputLocked: !engine.currentTurnDarts.isEmpty
                 )
 
-                VStack(spacing: 4) {
-                    Text("SCORE REMAINING")
-                        .font(OcheFont.label(13))
-                        .foregroundStyle(Theme.textSecondary)
-
-                    Text("\(engine.sharedScore)")
-                        .font(OcheFont.scoreDisplay(84))
-                        .foregroundStyle(Theme.scoreCardColor(forRemaining: engine.sharedScore))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .contentTransition(.numericText())
-                        .animation(.default, value: engine.sharedScore)
-                }
-                .frame(maxWidth: .infinity)
-
                 let routes = checkoutRoutes
                 if !routes.isEmpty {
                     CheckoutSuggestionList(suggestions: routes, color: Theme.scoreCheckout)
@@ -128,23 +117,18 @@ struct Practice170GameView: View {
                     CheckoutSetupHint(setup: setup)
                 }
 
-                PlayerGrid(count: engine.players.count) { i in
-                    TotalScoreCard(
-                        playerName: engine.players[i].name,
-                        total: engine.dartLog.filter { $0.playerIndex == i }.count,
-                        isActive: i == engine.currentPlayerIndex,
-                        accent: accent,
-                        subtitle: "Darts",
-                        compact: engine.players.count >= PlayerGridLayout.compactThreshold
-                    )
-                }
+                TotalScoreboard(
+                    names: engine.players.map(\.name),
+                    totals: engine.players.indices.map { i in engine.dartLog.filter { $0.playerIndex == i }.count },
+                    current: engine.currentPlayerIndex,
+                    notes: engine.players.map { _ in "Darts" }
+                )
 
                 if currentInput == .visitTotal {
+                    remainingStat
                     ManualVisitPad(accent: accent, isValid: { VisitDecomposer.isPossible(total: $0) }, boardHits: engine.currentTurnDarts, onSubmit: submitVisit)
                 } else {
-                    GameBoard(hits: engine.currentTurnDarts)
-
-                    DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+                    BoardStage(darts: engine.currentTurnDarts) { remainingStat }
 
                     NumberPad(multiplier: $multiplier, accent: accent, stateFor: cellState, onThrow: handleThrow)
                 }

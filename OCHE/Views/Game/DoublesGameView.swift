@@ -72,37 +72,6 @@ struct DoublesGameView: View {
                     onQuit: { dismiss() }
                 )
 
-                Button { choosingTarget = true } label: {
-                    VStack(spacing: 0) {
-                        Text(DoublesEngine.label(engine.target))
-                            .font(OcheFont.scoreDisplay(84))
-                            .foregroundStyle(accent)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.5)
-                        Text(liveRate)
-                            .font(OcheFont.bodyBold(15))
-                            .foregroundStyle(Theme.textSecondary)
-                            .contentTransition(.numericText())
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 110)
-                    .padding(.bottom, Spacing.sm)
-                    .cardStyle(cornerRadius: Corner.xl)
-                    // The daily challenge is on a fixed double.
-                    .overlay(alignment: .topTrailing) {
-                        if config.dailyKey == nil {
-                            Image(systemName: "arrow.left.arrow.right")
-                                .symbolFont(14, weight: .bold)
-                                .foregroundStyle(Theme.textSecondary)
-                                .frame(width: 40, height: 40)
-                                .background(Circle().fill(Color.white.opacity(0.07)))
-                                .padding(Spacing.sm)
-                        }
-                    }
-                }
-                .buttonStyle(SquashButtonStyle())
-                .disabled(config.dailyKey != nil)
-                .accessibilityLabel("Target \(DoublesEngine.label(engine.target)). Change")
-
                 TotalScoreboard(
                     names: engine.players.map(\.name),
                     totals: engine.hits,
@@ -110,13 +79,13 @@ struct DoublesGameView: View {
                     notes: engine.players.indices.map { i in "\(engine.attempts[i]) darts · \(rate(i))" }
                 )
 
-                GameBoard(hits: engine.currentTurnDarts, targetSegment: engine.target)
-
-                DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+                BoardStage(darts: engine.currentTurnDarts, targetSegment: engine.target, targetRing: .double) {
+                    targetButton
+                }
 
                 HStack(spacing: 8) {
-                    HitMissButton(title: "HIT", systemImage: "checkmark", tint: Theme.double, height: 84) { handle(true) }
-                    HitMissButton(title: "MISS", tint: Theme.textSecondary, filled: false, height: 84) { handle(false) }
+                    HitMissButton(title: "HIT", systemImage: "checkmark", tint: Theme.double, height: 72) { handle(true) }
+                    HitMissButton(title: "MISS", tint: Theme.textSecondary, filled: false, height: 72) { handle(false) }
                 }
 
                 if config.dailyKey == nil {
@@ -145,13 +114,24 @@ struct DoublesGameView: View {
         }
     }
 
-    /// How the current player is doing on this double, right on the card.
-    private var liveRate: String {
-        let p = engine.currentPlayerIndex
-        let tries = engine.dartLog.filter { $0.playerIndex == p && $0.target == engine.target }
-        guard !tries.isEmpty else { return "No darts yet" }
-        let hits = tries.filter(\.isCheckoutHit).count
-        return "\(hits) of \(tries.count) · \(Int((Double(hits) / Double(tries.count) * 100).rounded()))%"
+    /// The double being practised; tap to pick another.
+    private var targetButton: some View {
+        Button { choosingTarget = true } label: {
+            VStack(spacing: 2) {
+                StageStat(label: "Target", value: DoublesEngine.label(engine.target))
+                // The daily challenge is on a fixed double.
+                if config.dailyKey == nil {
+                    Image(systemName: "arrow.left.arrow.right")
+                        .symbolFont(14, weight: .bold)
+                        .foregroundStyle(Theme.textSecondary)
+                }
+            }
+            .frame(minWidth: 60, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SquashButtonStyle())
+        .disabled(config.dailyKey != nil)
+        .accessibilityLabel("Target \(DoublesEngine.label(engine.target)). Change")
     }
 
     private var subtitle: String {

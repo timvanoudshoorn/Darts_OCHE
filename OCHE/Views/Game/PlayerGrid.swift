@@ -5,10 +5,6 @@ enum PlayerGridLayout {
     /// Cards switch to their compact style from this many players.
     static let compactThreshold = 3
 
-    /// Phones with a home button (iPhone SE) have too little height for the
-    /// player table; they get the grid of small cards instead.
-    static var hasTallScreen: Bool { UIScreen.main.bounds.height >= 750 }
-
     static func columns(for count: Int) -> Int {
         count <= 4 ? max(count, 1) : 3
     }

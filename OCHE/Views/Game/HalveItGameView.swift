@@ -73,7 +73,7 @@ struct HalveItGameView: View {
             VStack(spacing: 12) {
                 GameTopBar(
                     title: "Halve-It",
-                    subtitle: "\(engine.currentPlayer.name)'s turn",
+                    subtitle: "\(engine.currentPlayer.name) · round \(min(engine.currentRound + 1, engine.targets.count)) of \(engine.targets.count)",
                     accent: accent,
                     canUndo: engine.canUndo,
                     onUndo: { engine.undo() },
@@ -84,40 +84,19 @@ struct HalveItGameView: View {
                     inputLocked: !engine.currentTurnDarts.isEmpty
                 )
 
-                VStack(spacing: 4) {
-                    Text("ROUND \(min(engine.currentRound + 1, engine.targets.count)) OF \(engine.targets.count) · TARGET")
-                        .font(OcheFont.label(13))
-                        .foregroundStyle(Theme.textSecondary)
+                TotalScoreboard(
+                    names: engine.players.map(\.name),
+                    totals: engine.scores,
+                    current: engine.currentPlayerIndex
+                )
 
-                    Text(engine.currentTarget.label.uppercased())
-                        .font(OcheFont.scoreDisplay(44))
-                        .foregroundStyle(accent)
-                        .minimumScaleFactor(0.5)
-                        .lineLimit(1)
-
-                    if hitThisTurn {
-                        Label("HIT! KEEP SCORING", systemImage: "checkmark.circle.fill")
-                            .font(OcheFont.label(13))
-                            .foregroundStyle(Theme.green)
-                    } else {
-                        Label("MISS ALL 3 = SCORE HALVES", systemImage: "exclamationmark.triangle.fill")
-                            .font(OcheFont.label(13))
-                            .foregroundStyle(Theme.textSecondary)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, Spacing.md)
-                .cardStyle(cornerRadius: Corner.xl)
-
-                if engine.players.count > 1 {
-                    TotalScoreboard(
-                        names: engine.players.map(\.name),
-                        totals: engine.scores,
-                        current: engine.currentPlayerIndex
-                    )
-                }
+                Label(hitThisTurn ? "HIT! KEEP SCORING" : "MISS ALL 3 = SCORE HALVES",
+                      systemImage: hitThisTurn ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    .font(OcheFont.label(13))
+                    .foregroundStyle(hitThisTurn ? Theme.green : Theme.textSecondary)
 
                 if currentInput == .visitTotal {
+                    targetStat
                     ManualVisitPad(
                         accent: accent,
                         title: "Round score",
@@ -128,9 +107,9 @@ struct HalveItGameView: View {
                         onSubmit: submitVisit
                     )
                 } else {
-                    GameBoard(hits: engine.currentTurnDarts, targetSegment: boardTarget)
-
-                    DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+                    BoardStage(darts: engine.currentTurnDarts, targetSegment: boardTarget, targetRing: boardRing) {
+                        targetStat
+                    }
 
                     targetPad
                 }
@@ -145,7 +124,20 @@ struct HalveItGameView: View {
         .sheet(isPresented: $showSettings) { SettingsSheet() }
     }
 
-    /// The number to ring on the board; "any double/triple" has none.
+    private var targetStat: some View {
+        StageStat(label: "Target", value: engine.currentTarget.label.uppercased())
+    }
+
+    /// "Any double" and "any triple" light up the whole ring.
+    private var boardRing: Multiplier? {
+        switch engine.currentTarget {
+        case .anyDouble: return .double
+        case .anyTriple: return .triple
+        case .number: return nil
+        }
+    }
+
+    /// The number to light on the board; "any double/triple" has none.
     private var boardTarget: Int? {
         if case .number(let n) = engine.currentTarget { return n }
         return nil

@@ -82,21 +82,13 @@ struct BarneyGameView: View {
 
                 roundStrip
 
-                Text("THROW AT \(targetName)")
-                    .font(OcheFont.label(13))
-                    .tracking(1)
-                    .foregroundStyle(Theme.textSecondary)
-                    .accessibilityHidden(true)
-
                 TotalScoreboard(
                     names: engine.players.map(\.name),
                     totals: engine.scores,
                     current: engine.currentPlayerIndex
                 )
 
-                GameBoard(hits: engine.currentTurnDarts, targetSegment: engine.target)
-
-                DartsThisTurnView(darts: engine.currentTurnDarts, accent: accent)
+                BoardStage(darts: engine.currentTurnDarts, targetSegment: engine.target)
 
                 pad
             }

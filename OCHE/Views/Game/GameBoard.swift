@@ -6,6 +6,7 @@ struct GameBoard: View {
     var hits: [Dart] = []
     var completedSegments: Set<Int> = []
     var targetSegment: Int? = nil
+    var targetRing: Multiplier? = nil
     var segmentOwners: [Int: Color] = [:]
     var deadSegments: Set<Int> = []
 
@@ -19,6 +20,7 @@ struct GameBoard: View {
                     hits: hits,
                     completedSegments: completedSegments,
                     targetSegment: targetSegment,
+                    targetRing: targetRing,
                     segmentOwners: segmentOwners,
                     deadSegments: deadSegments
                 )
