@@ -9,7 +9,7 @@ jobs:
   # Runs the engine and stats unit tests on a simulator. A separate job, so a
   # failing test is reported without blocking the IPA below.
   test:
-    runs-on: macos-15
+    runs-on: macos-26
 
     steps:
       - name: Checkout
@@ -44,7 +44,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
   build:
-    runs-on: macos-15
+    runs-on: macos-26
 
     steps:
       - name: Checkout
@@ -99,7 +99,7 @@ jobs:
   # Real screenshots of the new screens, taken in an iPhone simulator with
   # the debug build. Download the artifact `OCHE-screenshots`.
   screenshots:
-    runs-on: macos-15
+    runs-on: macos-26
 
     steps:
       - name: Checkout
