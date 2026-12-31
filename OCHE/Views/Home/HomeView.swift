@@ -45,14 +45,14 @@ struct HomeView: View {
         .sheet(isPresented: $showSettings, onDismiss: reload) {
             SettingsSheet()
         }
-        .confirmationDialog("Avond afsluiten?", isPresented: $confirmEndEvening, titleVisibility: .visible) {
-            Button("Avond afsluiten") {
+        .confirmationDialog("End this session?", isPresented: $confirmEndEvening, titleVisibility: .visible) {
+            Button("End Session") {
                 guard let evening else { return }
                 eveningResult = EveningResult(standings: standings(of: evening))
                 Evening.clear()
                 self.evening = nil
             }
-            Button("Doorspelen", role: .cancel) {}
+            Button("Keep Playing", role: .cancel) {}
         }
         .fullScreenCover(item: $eveningResult) { result in
             EveningSummaryView(standings: result.standings) { eveningResult = nil }
@@ -134,7 +134,7 @@ struct HomeView: View {
                     Evening.start()
                     reload()
                 } label: {
-                    GhostKey(title: "NIEUWE AVOND", height: 46)
+                    GhostKey(title: "NEW SESSION", height: 46)
                 }
                 .buttonStyle(SquashButtonStyle())
             }

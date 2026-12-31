@@ -12,14 +12,14 @@ private struct EveningTable: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            row("", "LEGS", "GEM.", "UITWORP", header: true)
+            row("", "LEGS", "AVG", "OUT", header: true)
             ForEach(standings) { line in
                 row(line.name,
                     "\(line.legs)",
                     String(format: "%.1f", line.average),
                     line.highestCheckout > 0 ? "\(line.highestCheckout)" : "-")
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(line.name): \(line.legs) legs, gemiddelde \(String(format: "%.1f", line.average)), hoogste uitworp \(line.highestCheckout)")
+                .accessibilityLabel("\(line.name): \(line.legs) legs, average \(String(format: "%.1f", line.average)), highest checkout \(line.highestCheckout)")
             }
         }
     }
@@ -43,19 +43,19 @@ private struct EveningTable: View {
     }
 }
 
-/// "Vanavond" on the home screen, only while an evening is running.
+/// "Tonight" on the home screen, only while a session is running.
 struct EveningCard: View {
     var standings: [EveningStanding]
     var onEnd: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
-            Text("Vanavond")
+            Text("Tonight")
                 .font(OcheFont.heading(22))
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             if standings.isEmpty {
-                Text("Speel een leg 301 of 501 om de stand te vullen.")
+                Text("Play a leg of 301 or 501 to fill the table.")
                     .font(OcheFont.body(15))
                     .foregroundStyle(Theme.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -63,7 +63,7 @@ struct EveningCard: View {
                 EveningTable(standings: standings)
             }
             Button(action: onEnd) {
-                GhostKey(title: "AVOND AFSLUITEN", height: 44)
+                GhostKey(title: "END SESSION", height: 44)
             }
             .buttonStyle(SquashButtonStyle())
             .padding(.top, Spacing.sm)
@@ -89,7 +89,7 @@ struct EveningSummaryView: View {
             FitOrScroll {
                 VStack(spacing: Spacing.lg) {
                     Spacer(minLength: 0)
-                    Text("WINNAAR VAN DE AVOND")
+                    Text("SESSION WINNER")
                         .font(OcheFont.label(14))
                         .tracking(3)
                         .foregroundStyle(Theme.textSecondary)
@@ -101,7 +101,7 @@ struct EveningSummaryView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.4)
                     } else {
-                        Text("GEEN WINNAAR")
+                        Text("NO WINNER")
                             .font(OcheFont.scoreDisplay(44))
                             .foregroundStyle(Theme.textPrimary)
                     }
@@ -117,7 +117,7 @@ struct EveningSummaryView: View {
                     }
                     Spacer(minLength: 0)
                     Button(action: onDone) {
-                        ActionKey(title: "KLAAR", height: 56)
+                        ActionKey(title: "DONE", height: 56)
                     }
                     .buttonStyle(SquashButtonStyle())
                 }
