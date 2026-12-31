@@ -35,6 +35,9 @@ final class EveningTests: XCTestCase {
         XCTAssertEqual(table.map(\.legs), [2, 1])
         XCTAssertEqual(table[0].highestCheckout, 40)
         XCTAssertEqual(table[1].darts, 4)
+        XCTAssertEqual(table.map(\.legsLost), [0, 3])
+        XCTAssertEqual(table[0].bestLegDarts, 1)
+        XCTAssertEqual(table[0].checkoutHits, 2)
     }
 
     func testSoloLegCountsForTheAverageOnly() {

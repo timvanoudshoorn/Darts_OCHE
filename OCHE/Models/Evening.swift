@@ -8,6 +8,23 @@ struct EveningStanding: Equatable, Identifiable {
     var points: Int = 0
     var darts: Int = 0
     var highestCheckout: Int = 0
+    /// Legs finished in the matches this player was in, won or lost.
+    var legsPlayed: Int = 0
+    var firstNinePoints: Int = 0
+    var firstNineDarts: Int = 0
+    var checkoutAttempts: Int = 0
+    var checkoutHits: Int = 0
+    var highestTurn: Int = 0
+    var bestLegDarts: Int? = nil
+    var oneHundredPlus: Int = 0
+    var oneFortyPlus: Int = 0
+    var oneEightys: Int = 0
+
+    var firstNineAverage: Double { firstNineDarts > 0 ? Double(firstNinePoints) / Double(firstNineDarts) * 3 : 0 }
+    var checkoutPercentage: Double? {
+        checkoutAttempts > 0 ? Double(checkoutHits) / Double(checkoutAttempts) * 100 : nil
+    }
+    var legsLost: Int { legsPlayed - legs }
 
     var id: String { PlayerName.key(name) }
     var average: Double { darts > 0 ? Double(points) / Double(darts) * 3 : 0 }
@@ -61,10 +78,22 @@ struct Evening: Codable, Equatable {
                 // A leg thrown alone is practice, not a win.
                 if game.names.count > 1 {
                     line.legs += game.log.filter { $0.playerIndex == i && $0.isCheckoutHit }.count
+                    line.legsPlayed += game.log.filter(\.isCheckoutHit).count
                 }
                 line.points += stats.totalScoredPoints
                 line.darts += stats.dartsThrown
                 line.highestCheckout = max(line.highestCheckout, stats.highestCheckout)
+                line.firstNinePoints += stats.firstNinePoints
+                line.firstNineDarts += stats.firstNineDarts
+                line.checkoutAttempts += stats.checkoutAttempts
+                line.checkoutHits += stats.checkoutHits
+                line.highestTurn = max(line.highestTurn, stats.highestTurn)
+                if let leg = stats.bestLegDarts {
+                    line.bestLegDarts = min(line.bestLegDarts ?? leg, leg)
+                }
+                line.oneHundredPlus += stats.oneHundredPlus
+                line.oneFortyPlus += stats.oneFortyPlus
+                line.oneEightys += stats.oneEightys
                 table[line.id] = line
             }
         }

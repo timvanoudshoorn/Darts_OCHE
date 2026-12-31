@@ -53,7 +53,7 @@ enum ScreenshotRoute {
     }
 
     private static let sampleStandings = [
-        EveningStanding(name: "Tim", legs: 4, points: 2104, darts: 108, highestCheckout: 96),
+        EveningStanding(name: "Tim", legs: 4, points: 2104, darts: 108, highestCheckout: 96, legsPlayed: 8, firstNinePoints: 1490, firstNineDarts: 72, checkoutAttempts: 15, checkoutHits: 4, highestTurn: 140, bestLegDarts: 21, oneHundredPlus: 7, oneFortyPlus: 2, oneEightys: 0),
         EveningStanding(name: "Roan", legs: 3, points: 1980, darts: 111, highestCheckout: 121),
         EveningStanding(name: "Sam", legs: 1, points: 1402, darts: 99, highestCheckout: 40),
         EveningStanding(name: "Alexander", legs: 0, points: 1188, darts: 96, highestCheckout: 0),
@@ -62,7 +62,7 @@ enum ScreenshotRoute {
     static func eveningCard() -> some View {
         ZStack {
             AmbientBackground()
-            EveningCard(standings: sampleStandings) {}
+            EveningCard(standings: sampleStandings, start: Date()) {}
                 .padding(Spacing.xl)
         }
     }

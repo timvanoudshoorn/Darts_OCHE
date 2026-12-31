@@ -101,7 +101,7 @@ struct HomeView: View {
             // During an evening the ranking takes the place of the board, so
             // everything still fits on one screen.
             if let evening {
-                EveningCard(standings: standings(of: evening)) { confirmEndEvening = true }
+                EveningCard(standings: standings(of: evening), start: evening.start) { confirmEndEvening = true }
             } else {
                 heroBoard
             }
