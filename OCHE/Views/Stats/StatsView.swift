@@ -47,11 +47,23 @@ struct StatsView: View {
                     }
                     .buttonStyle(SquashButtonStyle())
                 }
+                if !PastSession.load().isEmpty {
+                    NavigationLink(destination: PastSessionsView()) {
+                        Text("Sessions")
+                            .font(OcheFont.bodyBold(14))
+                            .foregroundStyle(Theme.textPrimary)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                            .background(Capsule().fill(Theme.surface))
+                            .overlay(Capsule().strokeBorder(Theme.stroke, lineWidth: 1))
+                    }
+                    .buttonStyle(SquashButtonStyle())
+                }
                 // Matches are saved even when nobody entered a name, so this
                 // does not depend on there being profiles.
                 if !matches.isEmpty {
                     NavigationLink(destination: MatchListView()) {
-                        Text("All matches")
+                        Text("Matches")
                             .font(OcheFont.bodyBold(14))
                             .foregroundStyle(Theme.textPrimary)
                             .padding(.horizontal, 14)

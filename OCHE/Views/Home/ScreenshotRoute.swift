@@ -29,6 +29,7 @@ enum ScreenshotRoute {
         case "gameover": return .screenshotGameOver
         case "evening": return .screenshotEvening
         case "eveningEnd": return .screenshotEveningEnd
+        case "sessions": return .screenshotSessions
         case "killerlive": return .screenshotKillerLive
         default: return nil
         }
@@ -67,8 +68,23 @@ enum ScreenshotRoute {
         }
     }
 
+    private static let sampleSession = PastSession(
+        start: Date(), end: Date(), standings: sampleStandings,
+        awards: [
+            SessionAward(title: "Wall Painter", player: "Sam", detail: "14 darts off the board", icon: "paintbrush.fill"),
+            SessionAward(title: "Breakfast Club", player: "Roan", detail: "scored 26, 5x", icon: "cup.and.saucer.fill"),
+            SessionAward(title: "Bust King", player: "Tim", detail: "6 busts", icon: "crown.fill"),
+            SessionAward(title: "Small Change", player: "Alexander", detail: "9 visits under 20", icon: "centsign.circle.fill"),
+            SessionAward(title: "Wrong Neighbours", player: "Sam", detail: "17 darts in 1 or 5", icon: "arrow.left.and.right"),
+            SessionAward(title: "Big Hitter", player: "Tim", detail: "140 in one visit", icon: "bolt.fill"),
+        ])
+
     static func eveningEnd() -> some View {
-        EveningSummaryView(standings: sampleStandings) {}
+        EveningSummaryView(session: sampleSession) {}
+    }
+
+    static func pastSessions() -> some View {
+        PastSessionsView(sessions: [sampleSession])
     }
 
     /// A finished 501 match with made-up darts, for the end screen.

@@ -45,6 +45,8 @@ struct RootView: View {
                     ScreenshotRoute.eveningCard()
                 case .screenshotEveningEnd:
                     ScreenshotRoute.eveningEnd()
+                case .screenshotSessions:
+                    ScreenshotRoute.pastSessions()
                 #endif
                 }
             }

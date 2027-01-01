@@ -167,6 +167,8 @@ struct SettingsSheet: View {
         router.tournament = nil
         WalkOnStore.removeAll()
         SavedMatch.clear()
+        PastSession.clearAll()
+        Evening.clear()
         erased = true
     }
 

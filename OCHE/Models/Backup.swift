@@ -30,6 +30,8 @@ struct Backup: Codable, Equatable {
     var version = 1
     var players: [Player]
     var matches: [Match]
+    /// Finished sessions. Optional: backups from older builds do not have it.
+    var sessions: [PastSession]? = nil
 
     func encoded() throws -> Data {
         try JSONEncoder().encode(self)
@@ -49,7 +51,8 @@ struct Backup: Codable, Equatable {
             },
             matches: records.map {
                 Match(id: $0.id, date: $0.date, mode: $0.modeRaw, playerNames: $0.playerNames, winnerIndex: $0.winnerIndex, stats: $0.stats, darts: $0.dartLog, dailyKey: $0.dailyKey)
-            }
+            },
+            sessions: PastSession.load()
         )
     }
 
@@ -59,6 +62,8 @@ struct Backup: Codable, Equatable {
     func restore(into context: ModelContext) throws -> (matches: Int, players: Int) {
         var profiles = try context.fetch(FetchDescriptor<PlayerProfile>())
         var records = try context.fetch(FetchDescriptor<MatchRecord>())
+
+        (sessions ?? []).forEach(PastSession.add)
 
         var addedPlayers = 0
         for player in players where !profiles.contains(where: { PlayerName.key($0.name) == PlayerName.key(player.name) }) {

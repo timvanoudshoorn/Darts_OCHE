@@ -14,7 +14,7 @@ struct HomeView: View {
     @State private var unfinished: SavedMatch? = nil
     @State private var evening: Evening? = nil
     @State private var confirmEndEvening = false
-    @State private var eveningResult: EveningResult? = nil
+    @State private var eveningResult: PastSession? = nil
     @Environment(\.modelContext) private var modelContext
 
     /// Surfaced on the home footer so a freshly sideloaded build is provably
@@ -48,14 +48,17 @@ struct HomeView: View {
         .confirmationDialog("End this session?", isPresented: $confirmEndEvening, titleVisibility: .visible) {
             Button("End Session") {
                 guard let evening else { return }
-                eveningResult = EveningResult(standings: standings(of: evening))
+                let result = PastSession(evening: evening, games: evening.games(records: matches, unfinished: unfinished))
+                // A session in which nothing was thrown is not worth keeping.
+                if !result.standings.isEmpty { PastSession.add(result) }
+                eveningResult = result
                 Evening.clear()
                 self.evening = nil
             }
             Button("Keep Playing", role: .cancel) {}
         }
         .fullScreenCover(item: $eveningResult) { result in
-            EveningSummaryView(standings: result.standings) { eveningResult = nil }
+            EveningSummaryView(session: result) { eveningResult = nil }
         }
     }
 

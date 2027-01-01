@@ -81,3 +81,42 @@ final class EveningTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode(SavedMatch.self, from: data).eveningAt)
     }
 }
+
+/// Awards and the history of finished sessions.
+final class PastSessionTests: XCTestCase {
+
+    private func miss(_ player: Int, turn: Int = 0) -> DartLogEntry {
+        DartLogEntry(playerIndex: player, turnIndex: turn, dart: .miss)
+    }
+
+    private func doubleOne(_ player: Int) -> DartLogEntry {
+        DartLogEntry(playerIndex: player, turnIndex: 1, dart: Dart(value: 1, multiplier: .double), isCheckoutHit: true)
+    }
+
+    func testAwardsGoToOnePlayerOverAllMatches() {
+        let awards = SessionAward.awards(for: [
+            (["Tim", "Sam"], [miss(1), miss(1), doubleOne(0)]),
+            (["Sam", "Tim"], [miss(0)]),
+        ])
+        XCTAssertEqual(awards.first { $0.title == "Wall Painter" }?.player, "Sam")
+        XCTAssertEqual(awards.first { $0.title == "Madhouse" }?.player, "Tim")
+        XCTAssertTrue(SessionAward.awards(for: [(["Tim"], [miss(0), miss(0), miss(0)])]).isEmpty)
+    }
+
+    func testFinishedSessionsAreKeptOnceAndCounted() {
+        let before = PastSession.load()
+        defer {
+            PastSession.clearAll()
+            before.forEach(PastSession.add)
+        }
+        PastSession.clearAll()
+        let session = PastSession(start: Date(), end: Date(),
+                                  standings: [EveningStanding(name: "Tim", legs: 2)], awards: [])
+        PastSession.add(session)
+        PastSession.add(session)
+        XCTAssertEqual(PastSession.load(), [session])
+        XCTAssertEqual(PastSession.wins(in: PastSession.load()).map(\.count), [1])
+        PastSession.remove(session.id)
+        XCTAssertTrue(PastSession.load().isEmpty)
+    }
+}

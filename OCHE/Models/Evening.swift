@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 /// One player's line in the evening ranking.
-struct EveningStanding: Equatable, Identifiable {
+struct EveningStanding: Codable, Equatable, Identifiable {
     var name: String
     var legs: Int = 0
     var points: Int = 0
@@ -55,6 +55,10 @@ struct Evening: Codable, Equatable {
     /// The 301/501 matches of this evening, plus the legs already finished in
     /// the match that is still open.
     func standings(records: [MatchRecord], unfinished: SavedMatch?) -> [EveningStanding] {
+        Self.ranking(games(records: records, unfinished: unfinished))
+    }
+
+    func games(records: [MatchRecord], unfinished: SavedMatch?) -> [(names: [String], log: [DartLogEntry])] {
         var games: [(names: [String], log: [DartLogEntry])] = records
             .filter { $0.mode == .standard && $0.date >= start }
             .map { ($0.playerNames, $0.dartLog) }
@@ -62,16 +66,21 @@ struct Evening: Codable, Equatable {
            let state = Self.finishedLegState(unfinished) {
             games.append((state.players.map(\.name), state.dartLog))
         }
-        return Self.ranking(games)
+        return games
     }
 
-    /// Most legs first; a tie goes to the higher average. The computer and
-    /// unnamed guests are left out, as in the player stats.
+    /// Whether a seat counts: the computer and unnamed guests do not, as in
+    /// the player stats.
+    static func isRanked(_ name: String) -> Bool {
+        !PlayerName.isPlaceholder(name) && PlayerName.key(name) != PlayerName.key(DartBot.name)
+    }
+
+    /// Most legs first; a tie goes to the higher average.
     static func ranking(_ games: [(names: [String], log: [DartLogEntry])]) -> [EveningStanding] {
         var table: [String: EveningStanding] = [:]
         for game in games {
             for (i, name) in game.names.enumerated() {
-                guard !PlayerName.isPlaceholder(name), PlayerName.key(name) != PlayerName.key(DartBot.name) else { continue }
+                guard isRanked(name) else { continue }
                 let stats = MatchStatistics.compute(from: game.log, playerIndex: i)
                 guard stats.dartsThrown > 0 else { continue }
                 var line = table[PlayerName.key(name)] ?? EveningStanding(name: PlayerName.clean(name))

@@ -144,7 +144,7 @@ jobs:
           # The first launch on a fresh simulator can still be blank.
           xcrun simctl launch "$DEVICE_ID" "$BUNDLE"
           sleep 20
-          for name in home modeSelect daily barney doubles trainer killer killerlive clock cricket halveit countup p170 setup evening eveningEnd; do
+          for name in home modeSelect daily barney doubles trainer killer killerlive clock cricket halveit countup p170 setup evening eveningEnd sessions; do
             xcrun simctl terminate "$DEVICE_ID" "$BUNDLE" || true
             xcrun simctl launch "$DEVICE_ID" "$BUNDLE" -screenshotRoute "$name"
             sleep 6

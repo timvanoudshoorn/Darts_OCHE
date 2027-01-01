@@ -1,20 +1,14 @@
 import SwiftUI
 
-/// The ranking to show when an evening is closed.
-struct EveningResult: Identifiable {
-    let id = UUID()
-    var standings: [EveningStanding]
-}
-
 /// One row per player; tapping a row shows everything about that player.
 private struct EveningTable: View {
     var standings: [EveningStanding]
     @State private var open: String?
 
-    init(standings: [EveningStanding]) {
+    init(standings: [EveningStanding], startsOpen: Bool = true) {
         self.standings = standings
         // The leader starts open.
-        _open = State(initialValue: standings.first?.id)
+        _open = State(initialValue: startsOpen ? standings.first?.id : nil)
     }
 
     var body: some View {
@@ -167,30 +161,31 @@ struct EveningCard: View {
     }
 }
 
-/// The end of an evening: the winner and the top three.
+/// The end of a session: the winner, the top three and the awards. Also shows
+/// an old session again, then without a DONE button.
 struct EveningSummaryView: View {
-    var standings: [EveningStanding]
-    var onDone: () -> Void
+    var session: PastSession
+    var onDone: (() -> Void)? = nil
 
-    private var winner: EveningStanding? {
-        standings.first.flatMap { $0.legs > 0 ? $0 : nil }
-    }
+    @State private var shareImage: UIImage? = nil
+
+    private var standings: [EveningStanding] { session.standings }
+    private var winner: EveningStanding? { session.winner }
 
     var body: some View {
         ZStack {
             AmbientBackground()
 
-            FitOrScroll {
-                VStack(spacing: Spacing.lg) {
-                    Spacer(minLength: 0)
+            ScrollView {
+                VStack(spacing: Spacing.md) {
                     Text("SESSION WINNER")
                         .font(OcheFont.label(14))
                         .tracking(3)
                         .foregroundStyle(Theme.textSecondary)
                     if let winner {
-                        PlayerAvatar(name: winner.name, size: 96)
+                        PlayerAvatar(name: winner.name, size: 72)
                         Text(winner.name.uppercased())
-                            .font(OcheFont.scoreDisplay(68))
+                            .font(OcheFont.scoreDisplay(54))
                             .foregroundStyle(Theme.accent)
                             .lineLimit(1)
                             .minimumScaleFactor(0.4)
@@ -204,21 +199,173 @@ struct EveningSummaryView: View {
                             Text("TOP 3")
                                 .font(OcheFont.label(13))
                                 .foregroundStyle(Theme.textSecondary)
-                            EveningTable(standings: Array(standings.prefix(3)))
+                            EveningTable(standings: Array(standings.prefix(3)), startsOpen: false)
                         }
                         .padding(Spacing.lg)
                         .cardStyle(cornerRadius: Corner.xl)
                     }
-                    Spacer(minLength: 0)
-                    Button(action: onDone) {
-                        ActionKey(title: "DONE", height: 56)
-                    }
-                    .buttonStyle(SquashButtonStyle())
+                    awards
                 }
                 .padding(.horizontal, Spacing.xl)
                 .padding(.vertical, Spacing.md)
             }
+            // The buttons stay in reach however long the list of awards is.
+            .safeAreaInset(edge: .bottom) { actions }
         }
         .preferredColorScheme(.dark)
+        .onAppear {
+            if shareImage == nil, !standings.isEmpty { shareImage = shareCard.render() }
+        }
+    }
+
+    @ViewBuilder
+    private var awards: some View {
+        if !session.awards.isEmpty {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+                ForEach(session.awards) { award in
+                    VStack(spacing: 1) {
+                        Image(systemName: award.icon)
+                            .symbolFont(16, weight: .bold)
+                            .foregroundStyle(Theme.accent)
+                        Text(award.title)
+                            .font(OcheFont.bodyBold(14))
+                            .foregroundStyle(Theme.textPrimary)
+                        Text(award.player)
+                            .font(OcheFont.heading(18))
+                            .foregroundStyle(Theme.accent)
+                        Text(award.detail)
+                            .font(OcheFont.body(12))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 4)
+                    .background(RoundedRectangle(cornerRadius: Corner.md).fill(Theme.surfaceElevated))
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 10) {
+            if let shareImage {
+                ShareLink(
+                    item: Image(uiImage: shareImage),
+                    preview: SharePreview("OCHE session", image: Image(uiImage: shareImage))
+                ) {
+                    GhostKey(systemImage: "square.and.arrow.up", width: onDone == nil ? nil : 72)
+                }
+                .accessibilityLabel("Share session result")
+            }
+            if let onDone {
+                Button(action: onDone) {
+                    ActionKey(title: "DONE", height: 54)
+                }
+            }
+        }
+        .buttonStyle(SquashButtonStyle())
+        .padding(.horizontal, Spacing.xl)
+        .padding(.vertical, Spacing.sm)
+    }
+
+    /// The shareable picture of this session.
+    private var shareCard: ShareCard {
+        let name = winner?.name
+        return ShareCard(
+            title: name != nil ? "Session winner" : "Session",
+            headline: name ?? "No winner",
+            winnerColor: name.map { PlayerPalette.automatic(for: $0) },
+            lines: standings.prefix(5).enumerated().map { index, line in
+                ShareCard.Line(
+                    id: index,
+                    name: "\(index + 1). \(line.name)",
+                    detail: "\(line.legs) \(line.legs == 1 ? "leg" : "legs") · avg \(String(format: "%.1f", line.average))",
+                    isWinner: index == 0 && name != nil
+                )
+            },
+            date: session.start
+        )
+    }
+}
+
+/// Every finished session, newest first, with who won how often.
+struct PastSessionsView: View {
+    @State private var sessions: [PastSession]
+
+    init(sessions: [PastSession]? = nil) {
+        _sessions = State(initialValue: sessions ?? PastSession.load())
+    }
+
+    var body: some View {
+        ZStack {
+            AmbientBackground()
+
+            ScrollView {
+                VStack(spacing: Spacing.sm) {
+                    let wins = PastSession.wins(in: sessions)
+                    if !wins.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("SESSIONS WON")
+                                .font(OcheFont.label(13))
+                                .foregroundStyle(Theme.textSecondary)
+                            ForEach(wins, id: \.name) { entry in
+                                HStack {
+                                    Text(entry.name)
+                                    Spacer()
+                                    Text("\(entry.count)").foregroundStyle(Theme.accent)
+                                }
+                                .font(OcheFont.heading(20))
+                                .foregroundStyle(Theme.textPrimary)
+                            }
+                        }
+                        .padding(Spacing.lg)
+                        .cardStyle(cornerRadius: Corner.xl)
+                    }
+                    if sessions.isEmpty {
+                        Text("No finished sessions yet.")
+                            .font(OcheFont.body(15))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                    ForEach(sessions) { session in
+                        NavigationLink(destination: EveningSummaryView(session: session)) {
+                            row(session)
+                        }
+                        .buttonStyle(SquashButtonStyle())
+                        .contextMenu {
+                            Button("Delete Session", role: .destructive) {
+                                PastSession.remove(session.id)
+                                sessions.removeAll { $0.id == session.id }
+                            }
+                        }
+                    }
+                }
+                .padding(Spacing.xl)
+            }
+        }
+        .navigationTitle("Sessions")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func row(_ session: PastSession) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(session.winner?.name ?? "No winner")
+                    .font(OcheFont.heading(20))
+                    .foregroundStyle(Theme.textPrimary)
+                Text("\(session.start.formatted(date: .abbreviated, time: .shortened)) · \(session.standings.count) players")
+                    .font(OcheFont.body(13))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            .lineLimit(1)
+            Spacer()
+            Image(systemName: "chevron.right")
+                .symbolFont(14, weight: .bold)
+                .foregroundStyle(Theme.textTertiary)
+        }
+        .padding(Spacing.lg)
+        .cardStyle(cornerRadius: Corner.xl)
     }
 }

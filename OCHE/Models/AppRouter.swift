@@ -16,6 +16,7 @@ enum Route: Hashable, Codable {
     case screenshotKillerLive
     case screenshotEvening
     case screenshotEveningEnd
+    case screenshotSessions
     #endif
 }
 
