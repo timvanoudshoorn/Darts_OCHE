@@ -269,6 +269,8 @@ struct EveningSummaryView: View {
         .buttonStyle(SquashButtonStyle())
         .padding(.horizontal, Spacing.xl)
         .padding(.vertical, Spacing.sm)
+        // Solid, so the awards do not show through while scrolling.
+        .background(Theme.background.ignoresSafeArea(edges: .bottom))
     }
 
     /// The shareable picture of this session.
