@@ -62,10 +62,24 @@ struct PlayersView: View {
             PlayerAvatar(name: profile.name, size: 52)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(profile.name)
-                    .font(OcheFont.heading(21))
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(profile.name)
+                        .font(OcheFont.heading(21))
+                        .foregroundStyle(Theme.textPrimary)
+                        .lineLimit(1)
+                    if isChampion(profile) {
+                        Image(systemName: "crown.fill")
+                            .symbolFont(13)
+                            .foregroundStyle(Theme.accent)
+                            .accessibilityLabel("Champion")
+                    }
+                }
+                if !profile.nickname.isEmpty {
+                    Text("\"\(profile.nickname)\"")
+                        .font(OcheFont.bodyBold(14))
+                        .foregroundStyle(Theme.accent)
+                        .lineLimit(1)
+                }
                 Text(summary(profile))
                     .font(OcheFont.body(13))
                     .foregroundStyle(Theme.textSecondary)
@@ -85,8 +99,12 @@ struct PlayersView: View {
         .padding(Spacing.md)
         .cardStyle(cornerRadius: Corner.xl)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(profile.name). \(summary(profile))")
+        .accessibilityLabel("\(profile.name)\(isChampion(profile) ? ", champion" : ""). \(profile.nickname). \(summary(profile))")
         .accessibilityHint("Edit player")
+    }
+
+    private func isChampion(_ profile: PlayerProfile) -> Bool {
+        PastSession.champion(in: PastSession.load()).map { PlayerName.key($0.name) == PlayerName.key(profile.name) } ?? false
     }
 
     private func summary(_ profile: PlayerProfile) -> String {

@@ -108,7 +108,7 @@ struct MatchListView: View {
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 if let winnerIndex = match.winnerIndex, winnerIndex < match.playerNames.count {
-                    Text(match.playerNames[winnerIndex])
+                    Text(match.dartLog.winningSeats(winner: winnerIndex).filter { $0 < match.playerNames.count }.map { match.playerNames[$0] }.joined(separator: " & "))
                         .font(OcheFont.bodyBold(13))
                         .foregroundStyle(match.mode.accentColor)
                 }

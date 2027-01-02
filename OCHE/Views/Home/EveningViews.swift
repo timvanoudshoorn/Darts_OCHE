@@ -1,9 +1,11 @@
 import SwiftUI
+import SwiftData
 
 /// One row per player; tapping a row shows everything about that player.
 private struct EveningTable: View {
     var standings: [EveningStanding]
     @State private var open: String?
+    private let champion = PastSession.champion(in: PastSession.load()).map { PlayerName.key($0.name) }
 
     init(standings: [EveningStanding], startsOpen: Bool = true) {
         self.standings = standings
@@ -40,8 +42,16 @@ private struct EveningTable: View {
 
     private func row(_ rank: Int, _ line: EveningStanding) -> some View {
         HStack(spacing: 8) {
-            Text("\(rank). \(line.name)")
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 6) {
+                Text("\(rank). \(line.name)")
+                if line.id == champion {
+                    Image(systemName: "crown.fill")
+                        .symbolFont(12)
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityLabel("Champion")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Text("\(line.legs)")
                 .foregroundStyle(Theme.accent)
                 .frame(width: 48, alignment: .trailing)
@@ -168,6 +178,15 @@ struct EveningSummaryView: View {
     var onDone: (() -> Void)? = nil
 
     @State private var shareImage: UIImage? = nil
+    @Query private var profiles: [PlayerProfile]
+
+    /// What this session did to the belt.
+    private var beltLine: String? {
+        guard session.winner != nil,
+              let champion = PastSession.champion(in: PastSession.load().filter { $0.start < session.start } + [session]) else { return nil }
+        if champion.defences == 0 { return "NEW CHAMPION" }
+        return champion.defences == 1 ? "CHAMPION · 1 DEFENCE" : "CHAMPION · \(champion.defences) DEFENCES"
+    }
 
     private var standings: [EveningStanding] { session.standings }
     private var winner: EveningStanding? { session.winner }
@@ -189,6 +208,16 @@ struct EveningSummaryView: View {
                             .foregroundStyle(Theme.accent)
                             .lineLimit(1)
                             .minimumScaleFactor(0.4)
+                        if let nickname = profiles.nickname(of: winner.name) {
+                            Text(nickname)
+                                .font(OcheFont.heading(18))
+                                .foregroundStyle(Theme.textPrimary)
+                        }
+                        if let beltLine {
+                            Label(beltLine, systemImage: "crown.fill")
+                                .font(OcheFont.bodyBold(14))
+                                .foregroundStyle(Theme.accent)
+                        }
                     } else {
                         Text("NO WINNER")
                             .font(OcheFont.scoreDisplay(44))
@@ -296,6 +325,7 @@ struct EveningSummaryView: View {
 /// Every finished session, newest first, with who won how often.
 struct PastSessionsView: View {
     @State private var sessions: [PastSession]
+    @Query private var profiles: [PlayerProfile]
 
     init(sessions: [PastSession]? = nil) {
         _sessions = State(initialValue: sessions ?? PastSession.load())
@@ -307,6 +337,29 @@ struct PastSessionsView: View {
 
             ScrollView {
                 VStack(spacing: Spacing.sm) {
+                    if let champion = PastSession.champion(in: sessions) {
+                        VStack(spacing: 2) {
+                            Label("CHAMPION", systemImage: "crown.fill")
+                                .font(OcheFont.label(13))
+                                .foregroundStyle(Theme.textSecondary)
+                            Text(champion.name.uppercased())
+                                .font(OcheFont.scoreDisplay(40))
+                                .foregroundStyle(Theme.accent)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.5)
+                            if let nickname = profiles.nickname(of: champion.name) {
+                                Text(nickname)
+                                    .font(OcheFont.heading(17))
+                                    .foregroundStyle(Theme.textPrimary)
+                            }
+                            Text(champion.defences == 1 ? "1 title defence" : "\(champion.defences) title defences")
+                                .font(OcheFont.body(13))
+                                .foregroundStyle(Theme.textSecondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(Spacing.lg)
+                        .cardStyle(cornerRadius: Corner.xl, isHighlighted: true, highlightColor: Theme.accent)
+                    }
                     let wins = PastSession.wins(in: sessions)
                     if !wins.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {

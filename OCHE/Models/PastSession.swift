@@ -114,6 +114,15 @@ struct PastSession: Codable, Equatable, Identifiable {
             .sorted { $0.count != $1.count ? $0.count > $1.count : $0.name < $1.name }
     }
 
+    /// Who holds the belt after these sessions: the latest winner, and how
+    /// often in a row they have kept it since taking it.
+    static func champion(in sessions: [PastSession]) -> (name: String, defences: Int)? {
+        let winners = sessions.sorted { $0.start > $1.start }.compactMap(\.winner)
+        guard let holder = winners.first else { return nil }
+        let reign = winners.prefix { $0.id == holder.id }.count
+        return (holder.name, reign - 1)
+    }
+
     private static let key = "evening.history"
 
     /// Newest first.

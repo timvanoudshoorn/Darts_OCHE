@@ -65,7 +65,7 @@ extension ChallengeMatch {
         let people = record.playerNames.filter { PlayerName.key($0) != botKey }.count
         self.init(
             date: record.date, mode: record.mode, versus: people > 1,
-            won: record.playerNames.count > 1 && record.winnerIndex == seat,
+            won: record.playerNames.count > 1 && log.winningSeats(winner: record.winnerIndex).contains(seat),
             isDaily: record.dailyKey != nil, seat: seat, log: log,
             mine: log.filter { $0.playerIndex == seat }
         )

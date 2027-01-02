@@ -43,6 +43,7 @@ struct SetupView: View {
         // Head starts and the daily's fixed options are not carried over.
         options.handicaps = []
         options.dailyKey = nil
+        if daily != nil { options.teamPlay = nil }
         options.rematch = nil
         if let daily { daily.apply(to: &options) }
         _config = State(initialValue: options)
@@ -65,7 +66,7 @@ struct SetupView: View {
                             .foregroundStyle(Theme.textSecondary)
                     } else {
                         optionsSection
-                        if supportsHandicap, seatCount > 1 {
+                        if supportsHandicap, seatCount > 1, !teamsOn {
                             handicapRow
                         }
                     }
@@ -109,12 +110,24 @@ struct SetupView: View {
         }
         // The wish is remembered; `startMatch` adjusts it if it cannot work.
         config.startMethod = startMethod
-        if !supportsHandicap { config.handicaps = [] }
+        if !supportsHandicap || teamsOn { config.handicaps = [] }
         // Today's fixed options are not what the player chose for next time.
         if daily == nil {
             SetupMemory.save(mode, names: playerNames.map(PlayerName.clean), config: config)
         }
         router.startMatch(mode: mode, config: config)
+    }
+
+    /// Whether this match will be played in teams.
+    private var teamsOn: Bool {
+        mode == .standard && config.teamPlay == true
+            && GameLaunchConfig.canPlayTeams(people: playerNames.count, hasBot: config.botLevel != nil)
+    }
+
+    /// "Tim & Sam": every other player in the list is on the same team.
+    private func teamLine(_ team: Int) -> String {
+        let names = PlayerName.resolve(playerNames)
+        return names.indices.filter { $0 % 2 == team }.map { names[$0] }.joined(separator: " & ")
     }
 
     // MARK: Players
@@ -440,6 +453,10 @@ struct SetupView: View {
                         lengthMenu("Legs", value: $config.legsToWin, choices: [1, 2, 3, 4, 5])
                         lengthMenu("Sets", value: $config.setsToWin, choices: [1, 2, 3, 4, 5])
                     }
+                }
+                if GameLaunchConfig.canPlayTeams(people: playerNames.count, hasBot: config.botLevel != nil) {
+                    toggleRow("Teams", isOn: Binding(get: { config.teamPlay == true }, set: { config.teamPlay = $0 }),
+                              subtitle: teamsOn ? teamLine(0) + " vs " + teamLine(1) : "Shared score, partners take turns")
                 }
             }
 

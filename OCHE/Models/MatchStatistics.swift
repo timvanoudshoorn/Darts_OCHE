@@ -166,6 +166,11 @@ struct MatchStatistics: Equatable, Codable {
             }
             dartsSinceLastCheckout += 1
             if entry.isCheckoutHit {
+                // Nobody finishes a team leg on their own darts.
+                if entry.winningSeats != nil {
+                    dartsSinceLastCheckout = 0
+                    continue
+                }
                 bestLegDarts = bestLegDarts.map { min($0, dartsSinceLastCheckout) } ?? dartsSinceLastCheckout
                 dartsSinceLastCheckout = 0
             }

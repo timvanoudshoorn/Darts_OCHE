@@ -8,6 +8,8 @@ struct GamePlayer: Codable, Equatable, Hashable, Identifiable {
     var profileID: UUID? = nil
     /// Set for the computer opponent.
     var botLevel: BotLevel? = nil
+    /// 0 or 1 in a team match; `nil` when everyone plays for themselves.
+    var team: Int? = nil
 }
 
 /// One dart thrown during a match, tagged with who threw it and when.
@@ -32,6 +34,8 @@ struct DartLogEntry: Codable, Equatable {
     /// What was being aimed at, where that is not the board as a whole: the
     /// double being practised, or the finish asked by the checkout trainer.
     var target: Int? = nil
+    /// Team matches only, on the dart that finished a leg: everyone who won it.
+    var winningSeats: [Int]? = nil
 }
 
 extension Array where Element == Int {
@@ -40,6 +44,14 @@ extension Array where Element == Int {
 }
 
 extension Array where Element == DartLogEntry {
+    /// Everyone who won the match: the winner, and in a team match the
+    /// winner's team mates.
+    func winningSeats(winner: Int?) -> [Int] {
+        guard let winner else { return [] }
+        if let seats = last(where: \.isCheckoutHit)?.winningSeats, seats.contains(winner) { return seats }
+        return [winner]
+    }
+
     /// Groups one player's entries into turns, preserving encounter order —
     /// the same grouping `MatchStatistics.compute` uses, shared so a match's
     /// computed stats and its turn-by-turn history view can never disagree

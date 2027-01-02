@@ -80,7 +80,7 @@ struct MatchDetailView: View {
 
     private func playerBreakdown(_ i: Int) -> some View {
         let name = match.playerNames[i]
-        let isWinner = i == match.winnerIndex
+        let isWinner = match.dartLog.winningSeats(winner: match.winnerIndex).contains(i)
         let log = match.dartLog
         let turns = log.groupedByTurn(playerIndex: i)
         let hasLegs = log.contains { ($0.leg ?? 0) > 0 }

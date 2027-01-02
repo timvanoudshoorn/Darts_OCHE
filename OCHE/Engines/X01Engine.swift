@@ -42,6 +42,16 @@ struct X01State: Codable, Equatable {
         max(2, startingScore - (handicaps ?? []).headStart(index))
     }
 
+    /// The seats sharing a score with `index`, itself included.
+    func mates(of index: Int) -> [Int] {
+        guard let team = players[index].team else { return [index] }
+        return players.indices.filter { players[$0].team == team }
+    }
+
+    mutating func setScore(_ score: Int, of index: Int) {
+        for seat in mates(of: index) { scores[seat] = score }
+    }
+
     init(players: [GamePlayer], startingScore: Int, legsToWin: Int = 1, setsToWin: Int = 1, handicaps: [Int] = []) {
         self.players = players
         self.startingScore = startingScore
@@ -117,7 +127,7 @@ final class X01Engine: GameEngineBase<X01State> {
                 || newRemaining == 1
                 || (newRemaining == 0 && !dart.isDouble)
 
-            let entry = DartLogEntry(
+            var entry = DartLogEntry(
                 playerIndex: playerIndex,
                 turnIndex: state.turnsCompleted[playerIndex],
                 dart: dart,
@@ -126,20 +136,23 @@ final class X01Engine: GameEngineBase<X01State> {
                 isCheckoutHit: !isBust && newRemaining == 0,
                 leg: state.leg
             )
+            if entry.isCheckoutHit, state.players[playerIndex].team != nil {
+                entry.winningSeats = state.mates(of: playerIndex)
+            }
 
             state.currentTurnDarts.append(dart)
             state.dartLog.append(entry)
 
             if isBust {
                 outcome = .bust
-                state.scores[playerIndex] = state.scoreAtTurnStart
+                state.setScore(state.scoreAtTurnStart, of: playerIndex)
                 endTurn(&state)
             } else if newRemaining == 0 {
-                state.scores[playerIndex] = 0
+                state.setScore(0, of: playerIndex)
                 state.turnsCompleted[playerIndex] += 1
                 outcome = finishLeg(&state, winner: playerIndex)
             } else {
-                state.scores[playerIndex] = newRemaining
+                state.setScore(newRemaining, of: playerIndex)
                 if state.currentTurnDarts.count >= 3 {
                     outcome = .turnComplete
                     endTurn(&state)
@@ -229,9 +242,10 @@ final class X01Engine: GameEngineBase<X01State> {
 
     /// Counts the leg, and either ends the match or sets up the next leg.
     private func finishLeg(_ state: inout X01State, winner: Int) -> X01ThrowOutcome {
-        state.legsWon[winner] += 1
+        let team = state.mates(of: winner)
+        for seat in team { state.legsWon[seat] += 1 }
         if state.legsWon[winner] >= state.legsToWin {
-            state.setsWon[winner] += 1
+            for seat in team { state.setsWon[seat] += 1 }
             if state.setsWon[winner] >= state.setsToWin {
                 state.winnerIndex = winner
                 return .checkout

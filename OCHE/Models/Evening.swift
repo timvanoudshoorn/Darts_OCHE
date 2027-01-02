@@ -82,11 +82,13 @@ struct Evening: Codable, Equatable {
             for (i, name) in game.names.enumerated() {
                 guard isRanked(name) else { continue }
                 let stats = MatchStatistics.compute(from: game.log, playerIndex: i)
-                guard stats.dartsThrown > 0 else { continue }
+                // A team leg counts for both, also for a partner who never threw.
+                let won = game.log.filter { $0.isCheckoutHit && ($0.winningSeats?.contains(i) ?? ($0.playerIndex == i)) }.count
+                guard stats.dartsThrown > 0 || won > 0 else { continue }
                 var line = table[PlayerName.key(name)] ?? EveningStanding(name: PlayerName.clean(name))
                 // A leg thrown alone is practice, not a win.
                 if game.names.count > 1 {
-                    line.legs += game.log.filter { $0.playerIndex == i && $0.isCheckoutHit }.count
+                    line.legs += won
                     line.legsPlayed += game.log.filter(\.isCheckoutHit).count
                 }
                 line.points += stats.totalScoredPoints

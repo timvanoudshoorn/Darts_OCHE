@@ -163,9 +163,9 @@ struct X01GameView: View {
         .sheet(isPresented: $showSettings) { SettingsSheet() }
         .sheet(isPresented: $showScorecard) {
             ScorecardSheet(
-                names: engine.players.map(\.name),
-                dartLog: engine.dartLog,
-                startingScores: engine.players.indices.map { engine.current.startScore($0) },
+                names: scorecardSeats.map { teamName(of: $0) },
+                dartLog: scorecardLog,
+                startingScores: scorecardSeats.map { engine.current.startScore($0) },
                 currentLeg: engine.leg
             )
         }
@@ -197,6 +197,27 @@ struct X01GameView: View {
         .animation(Motion.settle, value: doublesTotal)
     }
 
+    /// The scorecard has a column per player, or per team.
+    private var scorecardSeats: [Int] {
+        engine.players.first?.team != nil ? [0, 1] : Array(engine.players.indices)
+    }
+
+    /// In a team match the visits of both partners form one column.
+    private var scorecardLog: [DartLogEntry] {
+        guard engine.players.first?.team != nil else { return engine.dartLog }
+        var visits = [0, 0]
+        var last: [(player: Int, turn: Int)?] = [nil, nil]
+        return engine.dartLog.map { entry in
+            let column = entry.playerIndex % 2
+            if let previous = last[column], previous != (entry.playerIndex, entry.turnIndex) { visits[column] += 1 }
+            last[column] = (entry.playerIndex, entry.turnIndex)
+            var merged = entry
+            merged.playerIndex = column
+            merged.turnIndex = visits[column]
+            return merged
+        }
+    }
+
     private var lengthText: String {
         let state = engine.current
         if state.setsToWin > 1 {
@@ -221,6 +242,36 @@ struct X01GameView: View {
     /// table for 3 or 4 players, and a grid of small cards from 5.
     @ViewBuilder
     private var scoreboard: some View {
+        if engine.players.first?.team != nil {
+            teamScoreboard
+        } else {
+            playerScoreboard
+        }
+    }
+
+    /// "Tim & Sam".
+    private func teamName(of seat: Int) -> String {
+        engine.current.mates(of: seat).map { engine.players[$0].name }.joined(separator: " & ")
+    }
+
+    /// One card per team, the team that throws first on the left.
+    private var teamScoreboard: some View {
+        PlayerGrid(count: 2) { i in
+            let active = engine.current.mates(of: i).contains(engine.currentPlayerIndex)
+            ScoreCard(
+                playerName: teamName(of: i),
+                remaining: engine.remaining(for: i),
+                isActive: active,
+                accent: accent,
+                subtitle: active ? "\(engine.currentPlayer.name) to throw" : " ",
+                legs: engine.hasLegs ? engine.legsWon[i] : nil,
+                sets: engine.current.setsToWin > 1 ? engine.setsWon[i] : nil
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var playerScoreboard: some View {
         PlayerGrid(count: engine.players.count) { i in
             let compact = engine.players.count >= PlayerGridLayout.compactThreshold
             ScoreCard(
@@ -265,7 +316,8 @@ struct X01GameView: View {
 
     /// A leg went to someone, but the match is not over.
     private func announceLeg(winner: String, winnerIndex: Int, visit: Int) {
-        popup = PopupEvent(title: "Leg!", subtitle: "\(winner) takes it", icon: "flag.checkered", kind: .checkout, color: Theme.scoreCheckout)
+        let takes = engine.players[winnerIndex].team != nil ? "\(teamName(of: winnerIndex)) take it" : "\(winner) takes it"
+        popup = PopupEvent(title: "Leg!", subtitle: takes, icon: "flag.checkered", kind: .checkout, color: Theme.scoreCheckout)
         flashColor = Theme.scoreCheckout
         HapticManager.shared.checkout()
         SoundManager.shared.play(.checkout)

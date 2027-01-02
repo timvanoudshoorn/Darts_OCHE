@@ -26,6 +26,10 @@ enum ScreenshotRoute {
             config.players = Array(players.prefix(2))
             config.startingScore = 501
             return .play(.standard, config)
+        case "teams":
+            config.players = ["Tim", "Roan", "Sam", "Alexander"].enumerated().map { GamePlayer(name: $1, team: $0 % 2) }
+            config.startingScore = 501
+            return .play(.standard, config)
         case "gameover": return .screenshotGameOver
         case "evening": return .screenshotEvening
         case "eveningEnd": return .screenshotEveningEnd

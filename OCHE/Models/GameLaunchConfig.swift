@@ -52,10 +52,33 @@ struct GameLaunchConfig: Hashable, Codable {
         players = order.map { players[$0] }
     }
 
+    /// Two teams with a shared score (301/501). Optional so setups remembered
+    /// by older builds still decode.
+    var teamPlay: Bool? = nil
+
+    /// Teams need an even number of people, at least two a side.
+    static func canPlayTeams(people: Int, hasBot: Bool) -> Bool {
+        people >= 4 && people % 2 == 0 && !hasBot
+    }
+
+    /// The same match with the teams throwing in turn, whoever starts.
+    func alternatingTeams() -> GameLaunchConfig {
+        guard let first = players.first?.team else { return self }
+        let own = players.indices.filter { players[$0].team == first }
+        let other = players.indices.filter { players[$0].team != first }
+        guard own.count == other.count else { return self }
+        var next = self
+        next.reorder(zip(own, other).flatMap { [$0, $1] })
+        return next
+    }
+
     /// Fills the seats: the named people, then the computer if it plays.
     mutating func seat(_ names: [String], inputModes: [InputMode]) {
         players = names.map { GamePlayer(name: $0) }
         playerInputModes = inputModes
+        if teamPlay == true, Self.canPlayTeams(people: names.count, hasBot: botLevel != nil) {
+            for i in players.indices { players[i].team = i % 2 }
+        }
         if let botLevel {
             players.append(GamePlayer(name: DartBot.name, botLevel: botLevel))
             playerInputModes.append(.perDart)

@@ -16,7 +16,7 @@ struct GameRouterView: View {
             guard player.botLevel == nil,
                   let profile = profiles.profile(named: player.name),
                   let file = profile.walkOnFile else { return nil }
-            return WalkOnView.Entry(name: profile.name, file: file, start: profile.walkOnStart)
+            return WalkOnView.Entry(name: profile.name, file: file, start: profile.walkOnStart, nickname: profile.nickname)
         }
     }
 
@@ -47,6 +47,7 @@ struct GameRouterView: View {
     private var game: some View {
         switch mode {
         case .standard:
+            let config = self.config.alternatingTeams()
             X01GameView(config: config, engine: X01Engine(
                 players: config.players,
                 startingScore: config.startingScore,

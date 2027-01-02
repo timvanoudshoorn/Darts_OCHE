@@ -37,6 +37,8 @@ final class PlayerProfile {
     /// Double this player likes to finish on: 1-20, 25 for the bull, 0 for none.
     var favouriteDouble: Int = 0
     var favouriteDoubles: [Int] = []
+    /// Darts nickname, shown with the name. Empty means none.
+    var nickname: String = ""
 
     /// The favourite doubles, including the single one older builds saved.
     var favourites: [Int] {
@@ -100,7 +102,7 @@ final class PlayerProfile {
             for (i, player) in match.playerNames.enumerated() where i < stats.count && PlayerName.key(player) == key {
                 record(
                     stats: stats[i],
-                    won: match.playerNames.count > 1 && match.winnerIndex == i,
+                    won: match.playerNames.count > 1 && match.dartLog.winningSeats(winner: match.winnerIndex).contains(i),
                     includeScoring: match.mode == .standard
                 )
             }

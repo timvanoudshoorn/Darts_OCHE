@@ -13,6 +13,7 @@ struct PlayerEditorView: View {
     @Query private var profiles: [PlayerProfile]
 
     @State private var name: String
+    @State private var nickname: String
     @State private var colorHex: Int
     @State private var photo: Data?
     @State private var pickedItem: PhotosPickerItem? = nil
@@ -36,6 +37,7 @@ struct PlayerEditorView: View {
     init(profile: PlayerProfile?) {
         self.profile = profile
         _name = State(initialValue: profile?.name ?? "")
+        _nickname = State(initialValue: profile?.nickname ?? "")
         let chosen = profile?.colorHex ?? 0
         let fallback = profile.map { PlayerPalette.automatic(for: $0.name) } ?? PlayerPalette.colors[0]
         _colorHex = State(initialValue: chosen != 0 ? chosen : fallback)
@@ -94,6 +96,17 @@ struct PlayerEditorView: View {
                                 .foregroundStyle(Theme.bust)
                         }
                     }
+
+                    TextField("Nickname (optional)", text: $nickname)
+                        .font(OcheFont.heading(20))
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
+                        .foregroundStyle(Theme.textPrimary)
+                        .padding(Spacing.lg)
+                        .cardStyle(cornerRadius: Corner.lg)
+                        .onChange(of: nickname) { value in
+                            if value.count > 30 { nickname = String(value.prefix(30)) }
+                        }
 
                     scoringChoice
 
@@ -348,6 +361,7 @@ struct PlayerEditorView: View {
             let oldName = profile.name
             if oldName != cleanName { rename(from: oldName, to: cleanName) }
             profile.name = cleanName
+            profile.nickname = nickname.trimmingCharacters(in: .whitespaces)
             profile.colorHex = colorHex
             profile.photoData = photo
             profile.favouriteDouble = 0
@@ -358,6 +372,7 @@ struct PlayerEditorView: View {
             profile.walkOnStart = walkOnStart
         } else {
             let new = PlayerProfile(name: cleanName)
+            new.nickname = nickname.trimmingCharacters(in: .whitespaces)
             new.colorHex = colorHex
             new.photoData = photo
             new.favouriteDoubles = favouriteDoubles

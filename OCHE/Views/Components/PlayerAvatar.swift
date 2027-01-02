@@ -1,5 +1,13 @@
 import SwiftUI
 import SwiftData
+
+extension Array where Element == PlayerProfile {
+    /// The nickname in quotes, if this player has one.
+    func nickname(of name: String) -> String? {
+        guard let nickname = profile(named: name)?.nickname, !nickname.isEmpty else { return nil }
+        return "\"\(nickname)\""
+    }
+}
 import UIKit
 
 /// The colours a player can choose from. All are light enough for dark text.

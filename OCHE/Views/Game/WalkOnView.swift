@@ -6,6 +6,7 @@ struct WalkOnView: View {
         var name: String
         var file: String
         var start: Double
+        var nickname: String = ""
     }
 
     let entries: [Entry]
@@ -37,6 +38,13 @@ struct WalkOnView: View {
                     .padding(.horizontal)
                     .offset(y: appeared ? 0 : 30)
                     .opacity(appeared ? 1 : 0)
+                if !entry.nickname.isEmpty {
+                    Text("\"\(entry.nickname)\"")
+                        .font(OcheFont.heading(24))
+                        .foregroundStyle(Theme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
                 Spacer()
 
                 Button(action: next) {

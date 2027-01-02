@@ -45,9 +45,16 @@ struct GameOverView: View {
         players.indices.map { MatchStatistics.compute(from: dartLog, playerIndex: $0) }
     }
 
+    /// The winner, and in a team match the whole winning team.
+    private var winners: [Int] { dartLog.winningSeats(winner: winnerIndex) }
+
+    private var winnerNames: String { winners.map { players[$0].name }.joined(separator: " & ") }
+
     private var rankedIndices: [Int] {
         let all = stats   // computed once, not once per comparison
+        let won = winners
         return players.indices.sorted { a, b in
+            if won.contains(a) != won.contains(b) { return won.contains(a) }
             if a == winnerIndex { return true }
             if b == winnerIndex { return false }
             return all[a].threeDartAverage > all[b].threeDartAverage
@@ -217,7 +224,7 @@ struct GameOverView: View {
                 .padding(.top, 12)
                 .scaleEffect(revealed ? 1 : 0.7)
                 .opacity(revealed ? 1 : 0)
-                Text(players[winnerIndex].name.uppercased())
+                Text(winnerNames.uppercased())
                     .font(OcheFont.scoreDisplay(68))
                     .foregroundStyle(Theme.accent)
                     .lineLimit(1)
@@ -225,7 +232,12 @@ struct GameOverView: View {
                     .shadow(color: Theme.accent.opacity(0.45), radius: 22)
                     .scaleEffect(revealed ? 1 : 0.6)
                     .opacity(revealed ? 1 : 0)
-                    .accessibilityLabel("Winner: \(players[winnerIndex].name)")
+                    .accessibilityLabel("Winner: \(winnerNames)")
+                if winners.count == 1, let nickname = profiles.nickname(of: players[winnerIndex].name) {
+                    Text(nickname)
+                        .font(OcheFont.heading(18))
+                        .foregroundStyle(Theme.textPrimary)
+                }
                 if let winnerNote {
                     Text(winnerNote)
                         .font(OcheFont.body(14))
@@ -278,7 +290,7 @@ struct GameOverView: View {
                         ZStack(alignment: .leading) {
                             Capsule().fill(Color.white.opacity(0.07))
                             Capsule()
-                                .fill(i == winnerIndex ? Theme.accent : Color.white.opacity(0.35))
+                                .fill(winners.contains(i) ? Theme.accent : Color.white.opacity(0.35))
                                 .frame(width: geo.size.width * CGFloat(all[i].threeDartAverage / best))
                         }
                     }
@@ -303,7 +315,7 @@ struct GameOverView: View {
                 let on = i == (selected ?? rankedIndices.first)
                 Button { selected = i } label: {
                     HStack(spacing: 4) {
-                        if i == winnerIndex {
+                        if winners.contains(i) {
                             Image(systemName: "crown.fill").symbolFont(11)
                         }
                         Text(players[i].name.uppercased())
@@ -403,7 +415,7 @@ struct GameOverView: View {
     /// The shareable picture of this result.
     private var shareCard: ShareCard {
         let all = stats
-        let winnerName = winnerIndex.map { players[$0].name }
+        let winnerName = winnerIndex.map { _ in winnerNames }
         let profile = winnerName.flatMap { profiles.profile(named: $0) }
         let chosen = profile?.colorHex ?? 0
         return ShareCard(
@@ -418,7 +430,7 @@ struct GameOverView: View {
                     detail: mode == .standard
                         ? String(format: "avg %.1f", all[i].threeDartAverage)
                         : (extraInfo(i) ?? ""),
-                    isWinner: i == winnerIndex
+                    isWinner: winners.contains(i)
                 )
             },
             date: Date()
@@ -437,7 +449,7 @@ struct GameOverView: View {
 
     private func playerStatsCard(_ i: Int) -> some View {
         let s = stats[i]
-        let isWinner = i == winnerIndex
+        let isWinner = winners.contains(i)
 
         return VStack(alignment: .leading, spacing: 6) {
             // The tab above already says whose numbers these are.
@@ -550,7 +562,7 @@ struct GameOverView: View {
             // No "before" means this match created the player.
             changedProfiles.append((profile, known?.totals))
 
-            profile.record(stats: allStats[i], won: canWin && i == winnerIndex, includeScoring: includeScoring)
+            profile.record(stats: allStats[i], won: canWin && winners.contains(i), includeScoring: includeScoring)
         }
 
         try? modelContext.save()

@@ -77,7 +77,7 @@ enum FinishStats {
         let own = log.filter { $0.playerIndex == player }
         let legs = Dictionary(grouping: own) { $0.leg ?? 0 }
         var won: [(score: Int, darts: Int)] = []
-        for entries in legs.values where entries.contains(where: { $0.isCheckoutHit }) {
+        for entries in legs.values where entries.contains(where: { $0.isCheckoutHit && $0.winningSeats == nil }) {
             var score = 0
             for turn in entries.groupedByTurn(playerIndex: player) where !turn.darts.contains(where: { $0.isBust }) {
                 score += turn.darts.reduce(0) { $0 + $1.dart.points }
